@@ -29,7 +29,14 @@ def is_guest(user):
 
 def guest_context(request):
     """Template variables: is_guest and the owner's contact link."""
-    return {"is_guest": is_guest(getattr(request, "user", None)), "owner_contact_url": OWNER_CONTACT_URL}
+    site = getattr(settings, "SITE_URL", "").rstrip("/")
+    return {
+        "is_guest": is_guest(getattr(request, "user", None)),
+        "owner_contact_url": OWNER_CONTACT_URL,
+        "site_url": site,
+        "canonical_url": site + request.path,
+        "google_site_verification": getattr(settings, "GOOGLE_SITE_VERIFICATION", ""),
+    }
 
 
 def guest_block_json(extra=None):

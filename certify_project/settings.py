@@ -91,6 +91,7 @@ AUTHENTICATION_BACKENDS = [
     'allauth.account.auth_backends.AuthenticationBackend',
 ]
 
+GOOGLE_SITE_VERIFICATION = os.environ.get('GOOGLE_SITE_VERIFICATION', '')
 OWNER_CONTACT_URL = os.environ.get('OWNER_CONTACT_URL', 'https://www.linkedin.com/in/ashay-deshpande-554683387')
 LOGIN_URL = '/accounts/google/login/'
 LOGIN_REDIRECT_URL = '/'

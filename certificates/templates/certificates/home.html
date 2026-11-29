@@ -1,6 +1,9 @@
 {% extends "certificates/base.html" %}
-{% block title %}Home{% endblock %}
+{% block title %}{% if user.is_authenticated %}Home{% else %}Free bulk certificate generator and email sender for events{% endif %}{% endblock %}
+{% block description %}Free bulk certificate generator and email sender. Upload your certificate design and a list of names, then email every participant their own certificate from your own Gmail. Built for hackathons, workshops and student clubs.{% endblock %}
+{% block og_title %}Certify: free bulk certificate generator and email sender{% endblock %}
 {% block content %}
+{% if not user.is_authenticated %}<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Certify","applicationCategory":"BusinessApplication","operatingSystem":"Any","description":"Free bulk certificate generator and email sender. Send personalised certificates and event updates from your own Gmail.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"{{ site_url }}/"}</script>{% endif %}
 {% include "certificates/intro.html" %}
 
 <section class="hero">

@@ -6,10 +6,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0a1020">
 <meta name="description" content="{% block description %}Send personalised certificates and event updates to your participants from your own Gmail. Free for event organisers and student clubs.{% endblock %}">
+{% if google_site_verification %}<meta name="google-site-verification" content="{{ google_site_verification }}">
+{% endif %}<link rel="canonical" href="{{ canonical_url }}">
+<meta name="keywords" content="bulk certificate generator, send certificates by email, certificate email sender, event certificates, hackathon certificates, free certificate maker">
+<meta property="og:url" content="{{ canonical_url }}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Certify">
 <meta property="og:title" content="{% block og_title %}Certify — certificates and event updates{% endblock %}">
-<meta property="og:description" content="Send personalised certificates and event updates to your participants from your own Gmail.">
+<meta property="og:description" content="{% block og_description %}Send personalised certificates and event updates to your participants from your own Gmail. Free for event organisers and student clubs.{% endblock %}">
 <meta name="twitter:card" content="summary">
 <title>{% block title %}Certify{% endblock %} — Certify</title>
 <link rel="icon" type="image/svg+xml" href="{% static 'certificates/img/certify-mark.svg' %}">

@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -72,8 +73,18 @@ def privacy_policy(request):
 
 
 def robots_txt(request):
+    site = getattr(settings, "SITE_URL", "").rstrip("/")
     body = "User-agent: *\nAllow: /$\nAllow: /privacy/\nAllow: /terms/\nDisallow: /\n"
+    if site.startswith("https://"):
+        body += "\nSitemap: %s/sitemap.xml\n" % site
     return HttpResponse(body, content_type="text/plain")
+
+
+def sitemap_xml(request):
+    site = getattr(settings, "SITE_URL", "").rstrip("/")
+    urls = "".join("<url><loc>%s%s</loc></url>" % (site, path) for path in ("/", "/privacy/", "/terms/"))
+    xml = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">%s</urlset>' % urls
+    return HttpResponse(xml, content_type="application/xml")
 
 
 def terms_of_service(request):

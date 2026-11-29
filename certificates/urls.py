@@ -7,6 +7,7 @@ urlpatterns = [
     path("sign-in/", guest.sign_in, name="sign_in"),
     path("privacy/", views.privacy_policy, name="privacy_policy"),
     path("robots.txt", views.robots_txt, name="robots_txt"),
+    path("sitemap.xml", views.sitemap_xml, name="sitemap_xml"),
     path("terms/", views.terms_of_service, name="terms_of_service"),
     path("create/", views.create_event, name="create_event"),
     path("event/<int:event_id>/position/", views.position_certificate, name="position_certificate"),
