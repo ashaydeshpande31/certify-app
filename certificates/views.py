@@ -74,7 +74,7 @@ def privacy_policy(request):
 
 def robots_txt(request):
     site = getattr(settings, "SITE_URL", "").rstrip("/")
-    body = "User-agent: *\nAllow: /$\nAllow: /privacy/\nAllow: /terms/\nDisallow: /\n"
+    body = "User-agent: *\nAllow: /$\nAllow: /privacy/\nAllow: /terms/\nAllow: /sitemap.xml\nDisallow: /\n"
     if site.startswith("https://"):
         body += "\nSitemap: %s/sitemap.xml\n" % site
     return HttpResponse(body, content_type="text/plain")
