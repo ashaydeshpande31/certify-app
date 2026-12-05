@@ -15,6 +15,8 @@ from django.core.mail import EmailMessage
 from django.conf import settings
 from PIL import Image, ImageDraw, ImageFont
 
+Image.MAX_IMAGE_PIXELS = 40_000_000   # refuse "decompression bomb" images instead of exhausting memory
+
 import time
 from email.header import Header
 from django.utils import timezone
@@ -434,7 +436,7 @@ def _safe_filename(name):
 
 def _send_via_gmail_api(service, student, subject, body, attachment_bytes, attachment_name, extras=()):
     message = MIMEMultipart()
-    message["to"] = student.email
+    message["to"] = re.sub(r"[\r\n]", "", student.email or "")
     message["subject"] = Header(subject, "utf-8")
     message.attach(MIMEText(body, "plain", "utf-8"))
 

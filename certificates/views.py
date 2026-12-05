@@ -19,6 +19,7 @@ from django.utils import timezone
 from .forms import EventCreateForm
 from .models import DeletedEntry, Event, Student, UpdateCampaign
 from .fonts import FONT_FILES, font_catalog
+from .security import throttle
 from .guest import BLOCK_MESSAGE, GUEST_MAX_ITEMS, guest_block_json, is_guest
 from .email_tools import suggest_email, tidy_name
 from .utils import (
@@ -188,6 +189,7 @@ CHUNK_SIZE = 50          # how many per round
 
 
 @login_required
+@throttle("create", 30, 3600, kind="page", methods=("POST",))
 def create_event(request):
     if request.method == "POST" and is_guest(request.user) and Event.objects.filter(owner=request.user).count() >= GUEST_MAX_ITEMS:
         messages.error(request, "The demo allows %d events. Sign in to create more." % GUEST_MAX_ITEMS)
@@ -202,6 +204,9 @@ def create_event(request):
             if not is_quick_send:
                 try:
                     up = form.cleaned_data["excel_file"]
+                    if up and up.size > 5 * 1024 * 1024:
+                        messages.error(request, "That list file is over 5 MB. Please upload a smaller file.")
+                        return redirect("create_event")
                     if (up.name or "").lower().endswith(IMAGE_EXTENSIONS):
                         rows = rows_from_photo_emails(request.POST.get("photo_emails", ""))   # read from the photo in the browser
                     else:
@@ -264,6 +269,7 @@ def create_event(request):
 
 
 @login_required
+@throttle("position", 120, 3600, kind="page", methods=("POST",))
 def position_certificate(request, event_id):
     event = get_object_or_404(Event, id=event_id, owner=request.user)
 
@@ -274,7 +280,11 @@ def position_certificate(request, event_id):
                 messages.error(request, "That design image is too big. Please keep it under 8 MB.")
                 return redirect("position_certificate", event_id=event.id)
             try:
-                Image.open(new_design).verify()
+                _probe = Image.open(new_design)
+                if _probe.size[0] * _probe.size[1] > 30_000_000:
+                    messages.error(request, "That design image has too many pixels. Please use one under about 5000 x 6000.")
+                    return redirect("position_certificate", event_id=event.id)
+                _probe.verify()
             except Exception:  # noqa: BLE001
                 messages.error(request, "That file isn't a valid image. Please upload a PNG or JPG.")
                 return redirect("position_certificate", event_id=event.id)
@@ -474,6 +484,7 @@ def update_student(request, event_id, student_id):
 
 @login_required
 @require_POST
+@throttle("send", 120, 60, kind="send")
 def send_batch(request, event_id):
     """Send the next few certificates and report progress. The page calls this
     again and again until nothing is left, so no single request runs long."""
@@ -559,6 +570,7 @@ MAX_EXTRA_BYTES = 3 * 1024 * 1024  # keeps every email small and fast
 
 @login_required
 @require_POST
+@throttle("extra", 60, 3600, kind="page")
 def event_extra_upload(request, event_id):
     """Attach one extra file (poster, guide...) that goes with the certificate
     to the people you choose."""

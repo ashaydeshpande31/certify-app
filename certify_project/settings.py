@@ -31,24 +31,35 @@ if not SECRET_KEY:
         # Never run production on the public development key: derive a stable
         # private one from a secret only this deployment knows.
         SECRET_KEY = hashlib.sha256(('certify|' + os.environ['GOOGLE_OAUTH_CLIENT_SECRET']).encode()).hexdigest()
+    elif ON_RENDER:
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured('Set SECRET_KEY (or GOOGLE_OAUTH_CLIENT_SECRET) in the Render environment.')
     else:
         SECRET_KEY = _DEV_KEY
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # On Render debug is OFF unless DEBUG=True is set on purpose.
-DEBUG = os.environ.get('DEBUG', 'False' if ON_RENDER else 'True') == 'True'
+# Debug defaults to ON only on a plain local run (no Render, no DATABASE_URL).
+DEBUG = os.environ.get('DEBUG', 'False' if (ON_RENDER or os.environ.get('DATABASE_URL')) else 'True') == 'True'
 
 # Comma-separated list of hosts, e.g. "yourapp.onrender.com,127.0.0.1"
 # Falls back to '*' locally so it also works on your phone over WiFi.
-ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', '*').split(',')
+_hosts = os.environ.get('ALLOWED_HOSTS', '').strip()
+if _hosts:
+    ALLOWED_HOSTS = [h.strip() for h in _hosts.split(',') if h.strip()]
+elif ON_RENDER:
+    ALLOWED_HOSTS = []          # filled with the Render hostname just below
+else:
+    ALLOWED_HOSTS = ['*']       # local development only
 
 # Render (and most PaaS hosts) put the app behind a proxy that terminates
 # HTTPS, then talks to your app over plain HTTP internally. This tells
 # Django to trust the proxy's header so it knows the original request was
 # secure — without it, CSRF/cookies can misbehave in production.
 if os.environ.get('RENDER_EXTERNAL_HOSTNAME'):
-    ALLOWED_HOSTS.append(os.environ['RENDER_EXTERNAL_HOSTNAME'])
-    CSRF_TRUSTED_ORIGINS = [f"https://{os.environ['RENDER_EXTERNAL_HOSTNAME']}"]
+    if os.environ['RENDER_EXTERNAL_HOSTNAME'] not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(os.environ['RENDER_EXTERNAL_HOSTNAME'])
+    CSRF_TRUSTED_ORIGINS = [f"https://{h}" for h in ALLOWED_HOSTS if h not in ('*', 'localhost', '127.0.0.1')]
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 
@@ -66,8 +77,6 @@ INSTALLED_APPS = [
     'allauth.account',
     'allauth.socialaccount',
     'allauth.socialaccount.providers.google',
-    'cloudinary_storage',
-    'cloudinary',
     'certificates',
 ]
 
@@ -75,6 +84,7 @@ SITE_ID = 1
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'certificates.security.ExtraSecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.middleware.gzip.GZipMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -90,6 +100,14 @@ AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
     'allauth.account.auth_backends.AuthenticationBackend',
 ]
+
+# The Django admin is OFF unless you choose a secret address for it, e.g. ADMIN_URL=my-secret-door-4821/
+ADMIN_URL = os.environ.get('ADMIN_URL', 'admin/' if DEBUG else '').strip().strip('/')
+if ADMIN_URL:
+    ADMIN_URL += '/'
+
+ACCOUNT_ADAPTER = 'certificates.security.NoPasswordSignupAdapter'
+SOCIALACCOUNT_ADAPTER = 'certificates.security.GoogleOnlySocialAdapter'
 
 GOOGLE_SITE_VERIFICATION = os.environ.get('GOOGLE_SITE_VERIFICATION', '')
 OWNER_CONTACT_URL = os.environ.get('OWNER_CONTACT_URL', 'https://www.linkedin.com/in/ashay-deshpande-554683387')
@@ -161,6 +179,14 @@ DATABASES = {
     )
 }
 
+
+CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'certify'}}
+
+# Uploads: keep big request bodies out of memory and cap the number of fields/files.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 3000
+DATA_UPLOAD_MAX_NUMBER_FILES = 30
 
 # Password validation
 # https://docs.djangoproject.com/en/6.0/ref/settings/#auth-password-validators
@@ -252,7 +278,9 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SESSION_COOKIE_HTTPONLY = True
-    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30  # 30 days
+    SESSION_COOKIE_SAMESITE = 'Lax'
+    CSRF_COOKIE_SAMESITE = 'Lax'
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 365  # 1 year
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SECURE_REFERRER_POLICY = 'same-origin'
 

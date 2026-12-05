@@ -6,11 +6,12 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model, login, logout
+from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-GUEST_PREFIX = "guest_"
+GUEST_PREFIX = "demo:"   # a colon cannot appear in a username made from a Google email, so real users never match
 GUEST_MAX_ITEMS = 3          # events and updates a demo visitor may create
 GUEST_LIFETIME = timedelta(hours=24)
 
@@ -59,6 +60,9 @@ def try_demo(request):
         return redirect("home")
     if request.user.is_authenticated:
         return redirect("home")
+    from .security import allow, client_ip
+    if not allow("demo-ip:" + client_ip(request), 10, 3600) or not allow("demo-all", 300, 3600):
+        return HttpResponse("Too many demo sessions right now. Please try again in a little while.", status=429, content_type="text/plain")
     _clean_old_guests()
     User = get_user_model()
     user = User(username=GUEST_PREFIX + secrets.token_hex(6))

@@ -7,3 +7,9 @@ venv/
 env/
 local_env.bat
 *.env
+staticfiles/
+*.sqlite3
+*.log
+.env.*
+*.pem
+*.key

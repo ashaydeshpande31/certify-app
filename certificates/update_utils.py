@@ -83,7 +83,7 @@ def _load_attachments(campaign):
 
 def _send_via_gmail_api(service, to_email, subject, body, attachments):
     message = MIMEMultipart()
-    message["to"] = to_email
+    message["to"] = re.sub(r"[\r\n]", "", to_email or "")
     message["subject"] = Header(subject, "utf-8")
     message.attach(MIMEText(body, "plain", "utf-8"))
 
@@ -92,7 +92,8 @@ def _send_via_gmail_api(service, to_email, subject, body, attachments):
         part = MIMEBase(maintype or "application", subtype or "octet-stream")
         part.set_payload(data)
         encoders.encode_base64(part)
-        part.add_header("Content-Disposition", "attachment", filename=filename)
+        safe_name = re.sub(r"[\r\n\\/:*?\"<>|]+", " ", filename or "").strip() or "attachment"
+        part.add_header("Content-Disposition", "attachment", filename=("utf-8", "", safe_name[:120]))
         message.attach(part)
 
     raw = base64.urlsafe_b64encode(message.as_bytes()).decode()

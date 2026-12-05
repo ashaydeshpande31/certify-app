@@ -56,7 +56,7 @@ python manage.py migrate
 
 That builds all the tables. Your events and lists stay in that file on your PC. To start completely fresh, stop the server and delete `db.sqlite3`, then run `migrate` again.
 
-*(Optional, for advanced users: to use PostgreSQL instead, set an environment variable `DATABASE_URL=postgres://USER:PASSWORD@HOST:5432/DBNAME` before running. Nothing else changes.)*
+*(Optional, for advanced users: to use PostgreSQL instead, set an environment variable `DATABASE_URL=postgres://USER:PASSWORD@HOST:5432/DBNAME` before running. Also add `DEBUG=True` on a local run so the pages load their styling. Nothing else changes.)*
 
 ### Step 4. Google sign-in and Gmail (the one longer step)
 

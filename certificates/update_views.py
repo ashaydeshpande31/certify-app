@@ -7,6 +7,7 @@ import re
 import time
 
 from django.contrib import messages
+from .security import throttle
 from .guest import GUEST_MAX_ITEMS, guest_block_json, is_guest
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -96,6 +97,7 @@ def _clean_recipients(rows):
 
 
 @login_required
+@throttle("create-update", 30, 3600, kind="page", methods=("POST",))
 def update_create(request):
     context = {
         "subject": "",
@@ -114,6 +116,9 @@ def update_create(request):
     subject = clean_subject(request.POST.get("subject", ""))
     message = request.POST.get("message", "").replace("\r\n", "\n").strip()
     list_file = request.FILES.get("recipients_file")
+    if list_file and list_file.size > 5 * 1024 * 1024:
+        messages.error(request, "That list file is over 5 MB. Please upload a smaller file.")
+        return render(request, "certificates/update_create.html", context)
     pasted_text = request.POST.get("pasted_emails", "")
     attach_files = [f for f in request.FILES.getlist("attachments") if f and f.name]
     context.update({"subject": subject, "message": message, "pasted_emails": pasted_text})
@@ -270,6 +275,7 @@ def update_add_recipient(request, campaign_id):
 
 @login_required
 @require_POST
+@throttle("send", 120, 60, kind="send")
 def update_send_batch(request, campaign_id):
     """Sends one small batch and reports progress as JSON. The page calls this
     repeatedly until nothing is left — keeps every request short so Render
@@ -365,6 +371,7 @@ CRON_BUDGET_SECONDS = 22
 
 
 @csrf_exempt
+@throttle("cron", 30, 60, kind="page", by_ip=True)
 def cron_continue(request):
     """Called every minute by cron-job.org. Sends waiting people for every
     update that has auto-continue on, never going past the daily Gmail limit
@@ -447,6 +454,7 @@ def update_delete(request, campaign_id):
 
 
 @login_required
+@throttle("search", 90, 60)
 def delivery_search(request):
     """Powers the "Check delivery" side panel.
 
@@ -527,6 +535,7 @@ def delivery_search(request):
 
 @login_required
 @ensure_csrf_cookie
+@throttle("quota", 60, 60)
 def quota_status(request):
     """Small JSON used by the quota pill in the top bar."""
     return JsonResponse(quota_info(request.user))
@@ -534,6 +543,7 @@ def quota_status(request):
 
 @login_required
 @require_POST
+@throttle("quota-out", 30, 60)
 def quota_outside(request):
     """Save how many mails the organiser already sent from Gmail itself today."""
     try:
