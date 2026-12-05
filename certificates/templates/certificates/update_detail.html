@@ -199,7 +199,6 @@
       </div>
     </form>
     {% if campaign.auto_continue %}
-      <div id="auto-kick" class="help-text" style="margin-top:8px; display:none;"></div>
       <div class="help-text" style="margin-top:8px;"><b>{{ campaign.auto_status|default:"Waiting for the next scheduled check." }}</b>{% if not cron_ready %} The scheduled link isn't set up yet, so nothing will send on its own until it is (see below).{% endif %}</div>
     {% endif %}
   {% endif %}
@@ -331,37 +330,6 @@
 
 
 <script>
-(function () {
-  var box = document.getElementById('auto-kick');
-  if (!box || location.search.indexOf('autostart=1') === -1) return;
-  var url = "{% url 'update_auto_kick' campaign.id %}", csrf = "{{ csrf_token }}", sent = 0;
-  box.style.display = ''; box.textContent = 'Sending the first batch now. Keep this page open…';
-  window.addEventListener('beforeunload', function (e) { if (box.dataset.busy === '1') { e.preventDefault(); e.returnValue = ''; } });
-  box.dataset.busy = '1';
-  async function loop() {
-    var fails = 0;
-    while (true) {
-      try {
-        var r = await fetch(url, { method: 'POST', headers: { 'X-CSRFToken': csrf }, credentials: 'same-origin' });
-        if (!r.ok) throw new Error(r.status);
-        var d = await r.json(); fails = 0;
-        sent += d.sent || 0;
-        if (d.guest) { box.textContent = d.error || 'Sign in required.'; break; }
-        if (d.done) {
-          box.dataset.busy = '0';
-          box.innerHTML = '<b>Sent ' + sent + ' now.</b> ' + (d.message || '') + ' Reloading…';
-          setTimeout(function () { location.href = location.pathname; }, 1500);
-          return;
-        }
-        box.textContent = 'Sent ' + sent + ' so far, ' + d.remaining + ' waiting. Keep this page open…';
-      } catch (e) {
-        if (++fails >= 6) { box.dataset.busy = '0'; box.textContent = 'Connection problem. Reload the page to continue.'; return; }
-        await new Promise(function (res) { setTimeout(res, 4000); });
-      }
-    }
-  }
-  loop();
-})();
 function toggleRecipientEdit(id) {
   var v = document.getElementById('r-view-' + id), e = document.getElementById('r-edit-' + id);
   if (!v || !e) return;
@@ -374,6 +342,7 @@ function toggleRecipientEdit(id) {
 (function () {
   const sendUrl = "{% url 'update_send_batch' campaign.id %}";
   const resetUrl = "{% url 'update_reset_failed' campaign.id %}";
+  const kickUrl = "{% url 'update_auto_kick' campaign.id %}";
   const csrf = "{{ csrf_token }}";
   const total = {{ total }};
   const alreadySent = {{ sent_count }};
@@ -486,6 +455,35 @@ function toggleRecipientEdit(id) {
               'Close', closeOverlay);
     }
   }
+
+  async function autoRun() {
+    lock(true);
+    openOverlay();
+    show('Sending your first batch', undefined, 'Keep this page open until this batch finishes. The rest go out by themselves later.');
+    let sentNow = 0;
+    try {
+      while (true) {
+        const d = await postWithRetry(kickUrl);
+        if (d.guest) { closeOverlay(); window.certifyGuestBlock(); return; }
+        sentNow += d.sent || 0;
+        setBar(d.sent_total + (d.failed_total || 0));
+        show('Sending your first batch',
+             'Sent ' + d.sent_total + ' of ' + total + ' (' + sentNow + ' in this batch)', undefined);
+        if (d.stopped) {
+          endWith('is-paused', 'Sending paused', 'Sent ' + d.sent_total + ' of ' + total, d.message, 'Close', function () { window.location.href = location.pathname; });
+          return;
+        }
+        if (d.done) {
+          endWith('is-done', sentNow + ' sent. The rest are scheduled.', 'Sent ' + d.sent_total + ' of ' + total, d.message,
+                  'View plan', function () { window.location.href = location.pathname; });
+          return;
+        }
+      }
+    } catch (err) {
+      endWith('is-paused', 'Sending stopped', err.message, 'Reload the page to continue.', 'Close', function () { window.location.href = location.pathname; });
+    }
+  }
+  if (location.search.indexOf('autostart=1') !== -1) autoRun();
 
   sendBtn.addEventListener('click', async function () {
     const ok = await window.certifyConfirmSend({{ pending_count }}, 'this update');

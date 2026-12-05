@@ -418,14 +418,23 @@ def update_auto_kick(request, campaign_id):
         allowed = min(allowed, c.daily_cap - c.recipients.filter(status="sent", updated_at__gte=since).count())
     remaining = c.recipients.filter(status__in=["pending", "sending"]).count()
     if remaining == 0 or allowed <= 0:
-        msg = "Everyone has been sent." if remaining == 0 else (
-            "The next %d go out by themselves after 24 hours." % c.daily_cap if c.daily_cap else "Continues as your Gmail limit frees up.")
-        return JsonResponse({"done": True, "message": msg, "sent_total": c.sent_count, "remaining": remaining})
+        when = ""
+        oldest = c.recipients.filter(status="sent", updated_at__gte=timezone.now() - timedelta(hours=24)).order_by("updated_at").first()
+        if oldest:
+            when = timezone.localtime(oldest.updated_at + timedelta(hours=24)).strftime("%d %b, %I:%M %p").lstrip("0")
+        if remaining == 0:
+            msg = "Everyone has been sent."
+        elif c.daily_cap:
+            msg = "The next %d go out by themselves%s. %d are still waiting." % (min(c.daily_cap, remaining), (" from " + when) if when else " after 24 hours", remaining)
+        else:
+            msg = "The rest continue by themselves as your Gmail limit frees up. %d are still waiting." % remaining
+        return JsonResponse({"done": True, "message": msg, "sent_total": c.sent_count, "failed_total": c.failed_count, "remaining": remaining})
     r = send_update_batch(c, request.user, batch_size=min(BATCH_SIZE, allowed))
     remaining = c.recipients.filter(status__in=["pending", "sending"]).count()
     done = bool(r["stop"]) or remaining == 0 or (r["sent"] + r["failed"]) == 0
     return JsonResponse({"done": done, "sent": r["sent"], "failed": r["failed"], "remaining": remaining,
-                         "sent_total": c.sent_count, "message": r.get("error", "") if r["stop"] else ""})
+                         "sent_total": c.sent_count, "failed_total": c.failed_count, "stopped": bool(r["stop"]),
+                         "message": r.get("error", "") if r["stop"] else ""})
 
 
 CRON_BUDGET_SECONDS = 22
