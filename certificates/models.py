@@ -14,6 +14,10 @@ class Event(models.Model):
     name = models.CharField(max_length=200)
     organizer = models.CharField(max_length=200, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # "Send 50 a day": the people still waiting are sent automatically, at most daily_cap per rolling 24 hours.
+    auto_continue = models.BooleanField(default=False)
+    daily_cap = models.PositiveIntegerField(default=0, help_text="0 = as fast as the Gmail limit allows.")
+    auto_status = models.CharField(max_length=200, blank=True, default="")
 
     template_image = models.ImageField(upload_to="templates/")
     # A copy of the design image kept in the database. Render's disk is wiped on
@@ -103,6 +107,7 @@ class UpdateCampaign(models.Model):
         help_text="Keep sending the pending people automatically when the daily Gmail limit allows.",
     )
     auto_status = models.CharField(max_length=200, blank=True, default="")
+    daily_cap = models.PositiveIntegerField(default=0, help_text="0 = as fast as the Gmail limit allows.")
 
     def __str__(self):
         return self.subject

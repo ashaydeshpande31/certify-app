@@ -13,6 +13,7 @@ urlpatterns = [
     path("event/<int:event_id>/position/", views.position_certificate, name="position_certificate"),
     path('event/<int:event_id>/delete/', views.delete_event, name='delete_event'),
     path("event/<int:event_id>/students/", views.student_list, name="student_list"),
+    path("event/<int:event_id>/auto/", views.event_toggle_auto, name="event_toggle_auto"),
     path("event/<int:event_id>/message/", views.update_message, name="update_message"),
     path("event/<int:event_id>/students/quick-add/", views.add_quick_send_student, name="add_quick_send_student"),
     path("event/<int:event_id>/students/<int:student_id>/delete/", views.delete_student, name="delete_student"),

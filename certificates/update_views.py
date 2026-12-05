@@ -5,6 +5,7 @@ import hmac
 import os
 import re
 import time
+from datetime import timedelta
 
 from django.contrib import messages
 from .security import throttle
@@ -17,12 +18,14 @@ from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
 from .email_tools import suggest_email, tidy_name
 from .name_guess import guess_name_from_email
+from .utils import send_certificate_batch
 from .models import DeletedEntry, Event, Student, UpdateAttachment, UpdateCampaign, UpdateRecipient
 from .update_utils import (
     ensure_check_copy_update,
@@ -354,12 +357,20 @@ def update_restore_recipient(request, campaign_id, entry_id):
 @require_POST
 def update_toggle_auto(request, campaign_id):
     campaign = get_object_or_404(UpdateCampaign, id=campaign_id, owner=request.user)
+    if is_guest(request.user):
+        messages.error(request, "Sign in required. Automatic sending isn't available in the demo.")
+        return redirect("update_detail", campaign_id=campaign.id)
     turn_on = request.POST.get("auto") == "on" and campaign.pending_count > 0
+    try:
+        cap = max(0, min(int(request.POST.get("daily_cap") or 0), 500))
+    except ValueError:
+        cap = 0
     campaign.auto_continue = turn_on
+    campaign.daily_cap = cap
     campaign.auto_status = "Waiting for the next scheduled check." if turn_on else ""
-    campaign.save(update_fields=["auto_continue", "auto_status"])
+    campaign.save(update_fields=["auto_continue", "auto_status", "daily_cap"])
     if turn_on:
-        messages.success(request, "Auto-continue is on. The people still waiting will be sent automatically.")
+        messages.success(request, ("Auto-continue is on: at most %d people a day." % cap) if cap else "Auto-continue is on. The people still waiting will be sent automatically.")
         if not os.environ.get("CRON_SECRET"):
             messages.error(request, "The scheduled link isn't set up yet, so nothing will send on its own. See \"How auto-continue works\" below.")
     else:
@@ -385,9 +396,12 @@ def cron_continue(request):
     started = time.monotonic()
     results = []
     used_by_owner = {}
-    campaigns = list(UpdateCampaign.objects.filter(auto_continue=True).select_related("owner").order_by("created_at"))
+    since = timezone.now() - timedelta(hours=24)
+    jobs = [("update", c) for c in UpdateCampaign.objects.filter(auto_continue=True).select_related("owner")]
+    jobs += [("event", e) for e in Event.objects.filter(auto_continue=True).select_related("owner")]
+    jobs.sort(key=lambda j: j[1].created_at)
 
-    for c in campaigns:
+    for kind, c in jobs:
         if time.monotonic() - started > CRON_BUDGET_SECONDS:
             break
         owner = c.owner
@@ -395,12 +409,25 @@ def cron_continue(request):
         if used is None:
             used = sent_last_24h(owner)
         allowed = DAILY_LIMIT - AUTO_RESERVE - used
+        capped = False
+        if c.daily_cap:
+            if kind == "update":
+                sent_24 = c.recipients.filter(status="sent", updated_at__gte=since).count()
+            else:
+                sent_24 = c.students.filter(status="sent", updated_at__gte=since).count()
+            room = c.daily_cap - sent_24
+            if room < allowed:
+                allowed, capped = room, True
         sent_now = 0
         status = ""
 
         while allowed > 0 and time.monotonic() - started < CRON_BUDGET_SECONDS:
             time_left = CRON_BUDGET_SECONDS - (time.monotonic() - started)
-            r = send_update_batch(c, owner, batch_size=min(BATCH_SIZE, allowed), budget=time_left)
+            size = min(BATCH_SIZE, allowed)
+            if kind == "update":
+                r = send_update_batch(c, owner, batch_size=size, budget=time_left)
+            else:
+                r = send_certificate_batch(c, owner, batch_size=size, budget=time_left)
             done = r["sent"] + r["failed"]
             allowed -= done
             used += done
@@ -412,14 +439,22 @@ def cron_continue(request):
                 break
         used_by_owner[owner.id] = used
 
-        remaining = c.recipients.filter(status__in=["pending", "sending"]).count()
+        if kind == "update":
+            remaining = c.recipients.filter(status__in=["pending", "sending"]).count()
+        else:
+            remaining = c.students.filter(status__in=["pending", "generated", "sending"]).count()
         if remaining == 0:
             c.auto_continue = False
-            c.auto_status = "Finished. Everyone has been sent this update."
-            if sent_now and notify_owner_finished(c):
+            c.auto_status = "Finished. Everyone has been sent this " + ("update." if kind == "update" else "certificate.")
+            if kind == "update" and sent_now and notify_owner_finished(c):
                 c.auto_status += " A short email was sent to you."
         elif status:
             c.auto_status = status[:200]
+        elif allowed <= 0 and capped:
+            c.auto_status = (
+                f"Paused: {c.daily_cap} sent in the last 24 hours. "
+                f"The next {c.daily_cap} go out by themselves when 24 hours have passed. {remaining} still waiting."
+            )[:200]
         elif allowed <= 0:
             c.auto_status = (
                 f"Paused: about {used} emails sent in the last 24 hours. "
@@ -428,7 +463,7 @@ def cron_continue(request):
         else:
             c.auto_status = f"Sending automatically. {remaining} left."
         c.save(update_fields=["auto_continue", "auto_status"])
-        results.append({"campaign": c.id, "sent": sent_now, "remaining": remaining, "status": c.auto_status})
+        results.append({kind: c.id, "sent": sent_now, "remaining": remaining, "status": c.auto_status})
 
     return JsonResponse({"ok": True, "campaigns": results})
 

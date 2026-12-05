@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 import logging
+import os
 import re
 from io import BytesIO
 
@@ -358,6 +359,7 @@ def student_list(request, event_id):
             "chunk_mode": chunk_mode,
             "chunk_size": CHUNK_SIZE,
             "chunk_rounds": -(-pending_to_send // CHUNK_SIZE),
+            "cron_ready": bool(os.environ.get("CRON_SECRET")),
             "last_sent_min": last_sent_min,
             "extra_count": sum(1 for s in students if s.send_extra) if event.extra_name else 0,
             "total_n": len(students),
@@ -369,6 +371,33 @@ def student_list(request, event_id):
             "shrunk": [{"name": n, "pct": round(sc * 100)} for n, sc in shrunk[:10]],
         },
     )
+
+
+@login_required
+@require_POST
+def event_toggle_auto(request, event_id):
+    """Turn "send the rest automatically, N a day" on or off for the certificates of one event."""
+    event = get_object_or_404(Event, id=event_id, owner=request.user)
+    if is_guest(request.user):
+        messages.error(request, BLOCK_MESSAGE)
+        return redirect("student_list", event_id=event.id)
+    waiting = event.students.filter(status__in=["pending", "generated", "sending"]).count()
+    turn_on = request.POST.get("auto") == "on" and waiting > 0
+    try:
+        cap = max(0, min(int(request.POST.get("daily_cap") or 0), 500))
+    except ValueError:
+        cap = 0
+    event.auto_continue = turn_on
+    event.daily_cap = cap
+    event.auto_status = "Waiting for the next scheduled check." if turn_on else ""
+    event.save(update_fields=["auto_continue", "daily_cap", "auto_status"])
+    if turn_on:
+        messages.success(request, ("Done. The rest go out automatically, at most %d people a day." % cap) if cap else "Done. The rest go out automatically.")
+        if not os.environ.get("CRON_SECRET"):
+            messages.error(request, "The scheduled link isn't set up yet, so nothing will send on its own. See \"How it works\" under the switch.")
+    else:
+        messages.success(request, "Automatic sending is off.")
+    return redirect("student_list", event_id=event.id)
 
 
 @login_required

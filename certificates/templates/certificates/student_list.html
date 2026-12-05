@@ -29,6 +29,38 @@
 </div>
 {% endif %}
 
+{% if pending_to_send and not is_guest %}
+<div class="form-card" style="margin-bottom:24px; max-width:none;">
+  <div class="lc-title">Send the rest automatically, a few each day</div>
+  <p class="muted" style="margin:4px 0 12px;">Send the first batch now with the button above. The people still waiting then go out by themselves, at most this many every 24 hours, so a big list never looks like spam.</p>
+  <form method="post" action="{% url 'event_toggle_auto' event.id %}" style="display:flex; flex-wrap:wrap; align-items:center; gap:12px;">
+    {% csrf_token %}
+    <label style="display:flex; align-items:center; gap:10px; margin:0; cursor:pointer; color:var(--text-hi);">
+      <input type="checkbox" name="auto" value="on" {% if event.auto_continue %}checked{% endif %} style="width:18px; height:18px;">
+      Send automatically
+    </label>
+    <label for="daily-cap" style="margin:0;">at most</label>
+    <input type="number" id="daily-cap" name="daily_cap" min="1" max="500" value="{% if event.daily_cap %}{{ event.daily_cap }}{% else %}50{% endif %}" inputmode="numeric" style="width:90px;">
+    <span class="muted">people a day</span>
+    <button type="submit" class="btn btn-ghost btn-sm">Save</button>
+  </form>
+  {% if event.auto_continue %}
+    <div class="help-text" style="margin-top:10px;"><b>{{ event.auto_status|default:"Waiting for the next scheduled check." }}</b>{% if not cron_ready %} The scheduled link isn't set up yet, so nothing will send on its own until it is.{% endif %}</div>
+  {% endif %}
+  <details style="margin-top:12px;">
+    <summary style="cursor:pointer; font-weight:600;">How it works</summary>
+    <div class="help-text" style="margin-top:8px;">
+      A check runs every minute. It sends waiting people until {{ event.daily_cap|default:50 }} have gone out in the last 24 hours, then waits. When the earlier mails pass 24 hours, the next group goes out. It never goes past your Gmail limit.
+      <ol style="margin:10px 0 0 18px; padding:0;">
+        <li>One-time setup: in Render, open your service, then Environment, and add <b>CRON_SECRET</b> with any long random text.</li>
+        <li>On cron-job.org, create a job with the address <b>https://{{ request.get_host }}/cron/continue/?key=YOUR_CRON_SECRET</b> that runs every 1 minute.</li>
+        <li>While your Google app is in Testing mode, your sign-in expires after 7 days. If the status says so, log in again.</li>
+      </ol>
+    </div>
+  </details>
+</div>
+{% endif %}
+
 {% if template_missing %}
 <div class="form-card list-check is-typo" role="alert" style="margin-bottom:24px; max-width:none;">
   <div class="lc-title">The certificate design is missing</div>

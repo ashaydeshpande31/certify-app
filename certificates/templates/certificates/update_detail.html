@@ -166,11 +166,16 @@
     {% endif %}
     <form method="post" action="{% url 'update_toggle_auto' campaign.id %}" style="margin-top:14px;">
       {% csrf_token %}
-      <label style="display:flex; align-items:center; gap:10px; margin:0; cursor:pointer; color:var(--text-hi);">
-        <input type="checkbox" name="auto" value="on" {% if campaign.auto_continue %}checked{% endif %} onchange="this.form.submit()" style="width:18px; height:18px;">
-        Auto-continue: send the rest automatically
-      </label>
-      <noscript><button class="btn btn-ghost btn-sm" type="submit" style="margin-top:8px;">Save</button></noscript>
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px;">
+        <label style="display:flex; align-items:center; gap:10px; margin:0; cursor:pointer; color:var(--text-hi);">
+          <input type="checkbox" name="auto" value="on" {% if campaign.auto_continue %}checked{% endif %} style="width:18px; height:18px;">
+          Auto-continue: send the rest automatically
+        </label>
+        <label for="daily-cap" style="margin:0;">at most</label>
+        <input type="number" id="daily-cap" name="daily_cap" min="0" max="500" value="{% if campaign.daily_cap %}{{ campaign.daily_cap }}{% elif campaign.auto_continue %}0{% else %}50{% endif %}" inputmode="numeric" style="width:90px;">
+        <span class="muted">people a day (0 = as fast as Gmail allows)</span>
+        <button type="submit" class="btn btn-ghost btn-sm">Save</button>
+      </div>
     </form>
     {% if campaign.auto_continue %}
       <div class="help-text" style="margin-top:8px;"><b>{{ campaign.auto_status|default:"Waiting for the next scheduled check." }}</b>{% if not cron_ready %} The scheduled link isn't set up yet, so nothing will send on its own until it is (see below).{% endif %}</div>
