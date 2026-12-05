@@ -12,10 +12,20 @@ THROTTLE_MESSAGE = "Too many requests. Please wait a minute and try again."
 
 
 def client_ip(request):
-    """Best guess at the visitor's address behind Render's proxy."""
+    """The visitor's address behind Render's proxy.
+
+    Each proxy appends the address it received the request from, so only the
+    rightmost TRUSTED_PROXY_COUNT entries of X-Forwarded-For were written by
+    proxies we trust; anything to their left came from the visitor and can be
+    faked. We take the entry the outermost trusted proxy added.
+    """
+    depth = getattr(settings, "TRUSTED_PROXY_COUNT", 1)
     forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()[:64]
+    if depth > 0 and forwarded:
+        entries = [part.strip() for part in forwarded.split(",") if part.strip()]
+        if entries:
+            # Fewer entries than proxies: the leftmost is still proxy-written.
+            return entries[-min(depth, len(entries))][:64]
     return request.META.get("REMOTE_ADDR", "unknown")[:64]
 
 

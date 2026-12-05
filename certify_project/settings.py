@@ -106,6 +106,11 @@ ADMIN_URL = os.environ.get('ADMIN_URL', 'admin/' if DEBUG else '').strip().strip
 if ADMIN_URL:
     ADMIN_URL += '/'
 
+# How many proxies sit in front of the app and append to X-Forwarded-For.
+# Render has one. Add one for each extra layer (e.g. Cloudflare in front of Render).
+# 0 means no proxy: the header is ignored and REMOTE_ADDR is used.
+TRUSTED_PROXY_COUNT = int(os.environ.get('TRUSTED_PROXY_COUNT', '1'))
+
 ACCOUNT_ADAPTER = 'certificates.security.NoPasswordSignupAdapter'
 SOCIALACCOUNT_ADAPTER = 'certificates.security.GoogleOnlySocialAdapter'
 
