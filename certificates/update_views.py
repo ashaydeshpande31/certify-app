@@ -214,10 +214,32 @@ def update_detail(request, campaign_id):
         fix = suggest_email(r.email)
         if fix:
             typos.append({"id": r.id, "name": r.name, "email": r.email, "fix": fix})
+    plan = None
+    pending_n = sum(1 for x in rows if x.status in ("pending", "sending"))
+    if campaign.auto_continue and pending_n:
+        since = timezone.now() - timedelta(hours=24)
+        recent = sorted(x.updated_at for x in rows if x.status == "sent" and x.updated_at >= since)
+        cap = campaign.daily_cap
+        per_day = cap or max(DAILY_LIMIT - AUTO_RESERVE, 1)
+        today_sent = len(recent)
+        room_now = max(per_day - today_sent, 0)
+        next_at = (recent[0] + timedelta(hours=24)) if (recent and room_now == 0) else None
+        if recent and room_now > 0 and cap:
+            next_at = None                              # still sending today's batch
+        first_free = next_at or timezone.now()
+        left_after_now = max(pending_n - room_now, 0)
+        extra_days = -(-left_after_now // per_day) if left_after_now else 0
+        plan = {
+            "cap": cap, "per_day": per_day, "today_sent": today_sent, "room_now": room_now,
+            "pending": pending_n, "next_at": next_at, "next_count": min(per_day, pending_n),
+            "days_left": extra_days + (1 if room_now else 0),
+            "finish_at": first_free + timedelta(hours=24 * max(extra_days - (1 if next_at else 0), 0)),
+        }
     return render(
         request,
         "certificates/update_detail.html",
         {
+            "plan": plan,
             "report": report,
             "typos": typos,
             "used_24h": used,

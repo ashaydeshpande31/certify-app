@@ -154,6 +154,27 @@
 </div>
 {% endif %}
 
+{% if plan %}
+<div class="form-card" style="margin-bottom:24px; max-width:none;">
+  <label style="margin-top:0;">Automatic sending plan</label>
+  <div style="font-size:1.15rem;"><b>{{ sent_count }}</b> of {{ total }} sent &middot; <b>{{ plan.pending }}</b> waiting</div>
+  <div class="send-bar" style="margin:10px 0 10px;"><span style="width:{% widthratio sent_count total 100 %}%;"></span></div>
+  <ul style="margin:0; padding-left:18px; line-height:1.7;">
+    <li><b>Per day:</b> {{ plan.per_day }} people{% if not plan.cap %} (as fast as your Gmail limit allows){% endif %}</li>
+    <li><b>In the last 24 hours:</b> {{ plan.today_sent }} sent by this update{% if plan.room_now %}, room for {{ plan.room_now }} more right now{% endif %}</li>
+    {% if plan.next_at %}
+    <li><b>Next batch:</b> {{ plan.next_count }} people on {{ plan.next_at|date:"j M, g:i A" }} (when the first sends pass 24 hours)</li>
+    {% elif plan.room_now %}
+    <li><b>Next batch:</b> sending now, up to {{ plan.room_now }} more</li>
+    {% endif %}
+    {% if plan.finish_at and plan.pending > plan.room_now %}
+    <li><b>Everyone done by about:</b> {{ plan.finish_at|date:"j M, g:i A" }} ({{ plan.days_left }} day{{ plan.days_left|pluralize }} in total)</li>
+    {% endif %}
+  </ul>
+  <div class="help-text" style="margin-top:8px;">Each day's batch is sent by the scheduled check, so you don't need to keep this page open after the first batch. Turn auto-continue off below to stop.</div>
+</div>
+{% endif %}
+
 <div class="form-card" style="margin-bottom:24px; max-width:none;">
   <label style="margin-top:0;">Gmail sending in the last 24 hours</label>
   <div style="font-size:1.05rem;"><b id="quota-used">{{ used_24h }}</b> of about {{ daily_limit }} emails</div>
