@@ -45,6 +45,7 @@ urlpatterns = [
     path("updates/<int:campaign_id>/delete/", update_views.update_delete, name="update_delete"),
     path("updates/<int:campaign_id>/fix-email/", update_views.update_fix_email, name="update_fix_email"),
     path("updates/<int:campaign_id>/auto/", update_views.update_toggle_auto, name="update_toggle_auto"),
+    path("updates/<int:campaign_id>/auto/kick/", update_views.update_auto_kick, name="update_auto_kick"),
     path("quota/", update_views.quota_status, name="quota_status"),
     path("quota/outside/", update_views.quota_outside, name="quota_outside"),
     path("delivery/search/", update_views.delivery_search, name="delivery_search"),

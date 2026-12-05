@@ -370,12 +370,40 @@ def update_toggle_auto(request, campaign_id):
     campaign.auto_status = "Waiting for the next scheduled check." if turn_on else ""
     campaign.save(update_fields=["auto_continue", "auto_status", "daily_cap"])
     if turn_on:
-        messages.success(request, ("Auto-continue is on: at most %d people a day." % cap) if cap else "Auto-continue is on. The people still waiting will be sent automatically.")
+        messages.success(request, ("Auto-continue is on: sending the first %d now, then %d more every 24 hours." % (cap, cap)) if cap else "Auto-continue is on. The people still waiting are being sent now, as far as your Gmail limit allows.")
         if not os.environ.get("CRON_SECRET"):
-            messages.error(request, "The scheduled link isn't set up yet, so nothing will send on its own. See \"How auto-continue works\" below.")
-    else:
-        messages.success(request, "Auto-continue is off.")
+            messages.error(request, "The scheduled link isn't set up yet, so the later days won't send on their own. See \"How auto-continue works\" below.")
+        return redirect(reverse("update_detail", args=[campaign.id]) + "?autostart=1")
+    messages.success(request, "Auto-continue is off.")
     return redirect("update_detail", campaign_id=campaign.id)
+
+
+@login_required
+@require_POST
+@throttle("send", 120, 60)
+def update_auto_kick(request, campaign_id):
+    """Sends the first batch right away when auto-continue is switched on:
+    one small batch per call, never past the daily cap or the Gmail limit.
+    The page keeps calling this until it says done."""
+    if is_guest(request.user):
+        return JsonResponse(guest_block_json())
+    c = get_object_or_404(UpdateCampaign, id=campaign_id, owner=request.user)
+    if not c.auto_continue:
+        return JsonResponse({"done": True, "message": "Auto-continue is off."})
+    allowed = DAILY_LIMIT - AUTO_RESERVE - sent_last_24h(request.user)
+    if c.daily_cap:
+        since = timezone.now() - timedelta(hours=24)
+        allowed = min(allowed, c.daily_cap - c.recipients.filter(status="sent", updated_at__gte=since).count())
+    remaining = c.recipients.filter(status__in=["pending", "sending"]).count()
+    if remaining == 0 or allowed <= 0:
+        msg = "Everyone has been sent." if remaining == 0 else (
+            "The next %d go out by themselves after 24 hours." % c.daily_cap if c.daily_cap else "Continues as your Gmail limit frees up.")
+        return JsonResponse({"done": True, "message": msg, "sent_total": c.sent_count, "remaining": remaining})
+    r = send_update_batch(c, request.user, batch_size=min(BATCH_SIZE, allowed))
+    remaining = c.recipients.filter(status__in=["pending", "sending"]).count()
+    done = bool(r["stop"]) or remaining == 0 or (r["sent"] + r["failed"]) == 0
+    return JsonResponse({"done": done, "sent": r["sent"], "failed": r["failed"], "remaining": remaining,
+                         "sent_total": c.sent_count, "message": r.get("error", "") if r["stop"] else ""})
 
 
 CRON_BUDGET_SECONDS = 22

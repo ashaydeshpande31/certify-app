@@ -178,6 +178,7 @@
       </div>
     </form>
     {% if campaign.auto_continue %}
+      <div id="auto-kick" class="help-text" style="margin-top:8px; display:none;"></div>
       <div class="help-text" style="margin-top:8px;"><b>{{ campaign.auto_status|default:"Waiting for the next scheduled check." }}</b>{% if not cron_ready %} The scheduled link isn't set up yet, so nothing will send on its own until it is (see below).{% endif %}</div>
     {% endif %}
   {% endif %}
@@ -309,6 +310,37 @@
 
 
 <script>
+(function () {
+  var box = document.getElementById('auto-kick');
+  if (!box || location.search.indexOf('autostart=1') === -1) return;
+  var url = "{% url 'update_auto_kick' campaign.id %}", csrf = "{{ csrf_token }}", sent = 0;
+  box.style.display = ''; box.textContent = 'Sending the first batch now. Keep this page open…';
+  window.addEventListener('beforeunload', function (e) { if (box.dataset.busy === '1') { e.preventDefault(); e.returnValue = ''; } });
+  box.dataset.busy = '1';
+  async function loop() {
+    var fails = 0;
+    while (true) {
+      try {
+        var r = await fetch(url, { method: 'POST', headers: { 'X-CSRFToken': csrf }, credentials: 'same-origin' });
+        if (!r.ok) throw new Error(r.status);
+        var d = await r.json(); fails = 0;
+        sent += d.sent || 0;
+        if (d.guest) { box.textContent = d.error || 'Sign in required.'; break; }
+        if (d.done) {
+          box.dataset.busy = '0';
+          box.innerHTML = '<b>Sent ' + sent + ' now.</b> ' + (d.message || '') + ' Reloading…';
+          setTimeout(function () { location.href = location.pathname; }, 1500);
+          return;
+        }
+        box.textContent = 'Sent ' + sent + ' so far, ' + d.remaining + ' waiting. Keep this page open…';
+      } catch (e) {
+        if (++fails >= 6) { box.dataset.busy = '0'; box.textContent = 'Connection problem. Reload the page to continue.'; return; }
+        await new Promise(function (res) { setTimeout(res, 4000); });
+      }
+    }
+  }
+  loop();
+})();
 function toggleRecipientEdit(id) {
   var v = document.getElementById('r-view-' + id), e = document.getElementById('r-edit-' + id);
   if (!v || !e) return;
