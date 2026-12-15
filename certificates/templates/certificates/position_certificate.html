@@ -53,18 +53,27 @@
         <button type="button" data-align="right" aria-pressed="false">Right</button>
       </div>
 
-      <label for="font_search">Font style <span class="muted" id="font-count" style="font-weight:400;"></span></label>
+      <label id="font-label" for="font-toggle">Font style <span class="muted" id="font-count" style="font-weight:400;"></span></label>
       <input type="hidden" id="font_choice" name="font_choice" value="{{ event.font_choice }}">
-      <input type="search" id="font_search" placeholder="Search fonts, e.g. serif, script, mono, poppins" autocomplete="off" aria-controls="font-list">
-      <div class="font-cats" id="font-cats" role="group" aria-label="Font type">
-        <button type="button" class="active" data-cat="" aria-pressed="true">All</button>
-        {% regroup fonts by category as font_groups %}{% for g in font_groups %}<button type="button" data-cat="{{ g.grouper }}" aria-pressed="false">{{ g.grouper }}</button>{% endfor %}
-      </div>
-      <ul class="font-list" id="font-list" role="listbox" aria-label="Fonts">
+      <div class="font-dd" id="font-dd">
+        <button type="button" class="font-toggle" id="font-toggle" aria-haspopup="listbox" aria-expanded="false" aria-controls="font-panel">
+          <span class="ft-name" id="ft-name">Default (Classic)</span>
+          <span class="ft-sample" id="ft-sample">Aarav Sharma</span>
+          <svg class="ft-arrow" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="font-panel" id="font-panel" hidden>
+          <input type="search" id="font_search" placeholder="Search fonts, e.g. script, mono, poppins" autocomplete="off" aria-controls="font-list">
+          <select id="font_cat" aria-label="Font type">
+            <option value="">All font types</option>
+            {% regroup fonts by category as font_groups %}{% for g in font_groups %}<option value="{{ g.grouper }}">{{ g.grouper }}</option>{% endfor %}
+          </select>
+          <ul class="font-list" id="font-list" role="listbox" aria-label="Fonts">
         <li class="font-item" role="option" data-key="serif" data-cat="Default" data-label="Default (Classic)" aria-selected="false"><span class="font-name">Default (Classic)</span><span class="font-sample" style="font-family:'Fraunces',serif">Aarav Sharma</span></li>
         {% for f in fonts %}<li class="font-item" role="option" tabindex="-1" data-key="{{ f.key }}" data-cat="{{ f.category }}" data-label="{{ f.label }}" data-file="{% static 'certificates/fonts/' %}{{ f.file }}" aria-selected="false"><span class="font-name">{{ f.label }}</span><span class="font-sample">Aarav Sharma</span></li>{% endfor %}
       </ul>
-      <p class="muted" id="font-empty" style="display:none;font-size:.85rem;margin:6px 0 0;">No font matches that. Try another word.</p>
+          <p class="muted" id="font-empty" style="display:none;font-size:.85rem;margin:6px 0 0;">No font matches that. Try another word.</p>
+        </div>
+      </div>
 
       <label id="color-label">Color</label>
       <div class="swatches" id="color-swatches" role="group" aria-labelledby="color-label">
@@ -205,7 +214,12 @@ window.addEventListener('resize', updateMarkerFontSize);
   const search = document.getElementById('font_search');
   const empty = document.getElementById('font-empty');
   const count = document.getElementById('font-count');
-  const cats = document.querySelectorAll('#font-cats button');
+  const catSel = document.getElementById('font_cat');
+  const toggle = document.getElementById('font-toggle');
+  const panel = document.getElementById('font-panel');
+  const ftName = document.getElementById('ft-name');
+  const ftSample = document.getElementById('ft-sample');
+  const dd = document.getElementById('font-dd');
   const items = Array.prototype.slice.call(list.querySelectorAll('.font-item'));
   const loaded = {};
   let cat = '';
@@ -239,8 +253,28 @@ window.addEventListener('resize', updateMarkerFontSize);
       marker.style.fontFamily = "'Fraunces', serif";
     }
     updateMarkerFontSize();
+    ftName.textContent = li.dataset.label;
+    if (li.dataset.file) {
+      loadFont(li).then(function () { ftSample.style.fontFamily = "'cf-" + li.dataset.key + "', serif"; });
+    } else {
+      ftSample.style.fontFamily = "'Fraunces', serif";
+    }
     if (scroll) li.scrollIntoView({ block: 'nearest' });
   }
+
+  function openPanel(open) {
+    panel.hidden = !open;
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    dd.classList.toggle('open', open);
+    if (open) {
+      const act = items.filter(function (x) { return x.classList.contains('active'); })[0];
+      if (act) act.scrollIntoView({ block: 'nearest' });
+      search.focus({ preventScroll: true });
+    }
+  }
+  toggle.addEventListener('click', function () { openPanel(panel.hidden); });
+  document.addEventListener('click', function (e) { if (!panel.hidden && !dd.contains(e.target)) openPanel(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) { openPanel(false); toggle.focus(); } });
 
   function filter() {
     const q = search.value.trim().toLowerCase();
@@ -257,23 +291,17 @@ window.addEventListener('resize', updateMarkerFontSize);
 
   list.addEventListener('click', function (e) {
     const li = e.target.closest('.font-item');
-    if (li) choose(li, false);
+    if (li) { choose(li, false); openPanel(false); toggle.focus({ preventScroll: true }); }
   });
   search.addEventListener('input', filter);
   search.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') {
       e.preventDefault();
       const first = items.filter(function (li) { return !li.hidden; })[0];
-      if (first) choose(first, true);
+      if (first) { choose(first, true); openPanel(false); }
     }
   });
-  cats.forEach(function (b) {
-    b.addEventListener('click', function () {
-      cats.forEach(function (x) { x.classList.remove('active'); x.setAttribute('aria-pressed', 'false'); });
-      b.classList.add('active'); b.setAttribute('aria-pressed', 'true');
-      cat = b.dataset.cat; filter();
-    });
-  });
+  catSel.addEventListener('change', function () { cat = catSel.value; filter(); });
 
   const saved = fontChoice.value;
   const start = items.filter(function (li) { return li.dataset.key === saved; })[0] || items[0];

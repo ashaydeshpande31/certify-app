@@ -1031,3 +1031,17 @@ body::before { transform: translateZ(0); }
   .form-actions-sticky { margin: 14px -14px 0; padding: 10px 14px; }
 }
 @media (max-width: 720px) { .form-actions-sticky { bottom: calc(70px + env(safe-area-inset-bottom)); } }
+
+/* font style dropdown */
+.font-dd { position: relative; }
+.font-toggle { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--ink-700); border: 1px solid var(--ink-border); border-radius: var(--radius-sm); color: var(--text-hi); cursor: pointer; text-align: left; font: inherit; }
+.font-toggle:hover, .font-dd.open .font-toggle { border-color: var(--accent-soft); }
+.font-toggle:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+.ft-name { font-size: .85rem; color: var(--text-mid); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+.ft-sample { margin-left: auto; font-size: 1.2rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.ft-arrow { width: 14px; height: 10px; flex: none; transition: transform .15s; }
+.font-dd.open .ft-arrow { transform: rotate(180deg); }
+.font-panel { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 30; padding: 10px; background: var(--ink-800); border: 1px solid var(--accent-soft); border-radius: 12px; box-shadow: 0 18px 40px rgba(0,0,0,.4); }
+.font-panel[hidden] { display: none; }
+.font-panel input[type=search], .font-panel select { width: 100%; margin-bottom: 8px; }
+.font-panel .font-list { max-height: 240px; }
