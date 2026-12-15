@@ -42,11 +42,16 @@
       </div>
       {% endif %}
 
-      <label for="template_image">{% if template_missing %}Upload the design again{% else %}Replace design image (optional){% endif %}</label>
-      <input type="file" id="template_image" name="template_image" accept="image/png,image/jpeg">
 
       <label for="font_size">Font size</label>
       <input type="range" id="font_size" min="18" max="300" value="{{ event.font_size }}" style="width:100%;">
+
+      <label id="align-label">Alignment</label>
+      <div class="align-toggle" id="align-toggle" role="group" aria-labelledby="align-label">
+        <button type="button" data-align="left" aria-pressed="false">Left</button>
+        <button type="button" data-align="center" class="active" aria-pressed="true">Center</button>
+        <button type="button" data-align="right" aria-pressed="false">Right</button>
+      </div>
 
       <label for="font_search">Font style <span class="muted" id="font-count" style="font-weight:400;"></span></label>
       <input type="hidden" id="font_choice" name="font_choice" value="{{ event.font_choice }}">
@@ -88,12 +93,11 @@
         <input type="text" id="color_hex" maxlength="7" value="#1B2A4A" aria-label="Colour hex code" spellcheck="false" autocomplete="off">
       </div>
 
-      <label id="align-label">Alignment</label>
-      <div class="align-toggle" id="align-toggle" role="group" aria-labelledby="align-label">
-        <button type="button" data-align="left" aria-pressed="false">Left</button>
-        <button type="button" data-align="center" class="active" aria-pressed="true">Center</button>
-        <button type="button" data-align="right" aria-pressed="false">Right</button>
-      </div>
+
+      <details class="design-swap"{% if template_missing %} open{% endif %}>
+        <summary>{% if template_missing %}Upload the design again{% else %}Replace design image (optional){% endif %}</summary>
+        <input type="file" id="template_image" name="template_image" accept="image/png,image/jpeg">
+      </details>
 
       <input type="hidden" name="name_x_percent" id="name_x_percent" value="{{ event.name_x_percent }}">
       <input type="hidden" name="name_y_percent" id="name_y_percent" value="{{ event.name_y_percent }}">
@@ -101,7 +105,7 @@
       <input type="hidden" name="font_color" id="font_color_hidden" value="{{ event.font_color }}">
       <input type="hidden" name="text_align" id="text_align_hidden" value="{{ event.text_align }}">
 
-      <div class="form-actions">
+      <div class="form-actions form-actions-sticky">
         <button type="submit" class="btn btn-primary">Save layout →</button>
       </div>
     </div>
