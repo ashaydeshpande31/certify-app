@@ -25,6 +25,9 @@
   </div>
   <div id="list-file-error" class="field-error" style="display:none;"></div>
   <input type="hidden" name="photo_emails" id="photo_emails" value="">
+  <label for="sheet_url">Or paste a Google Sheet link <span class="muted">(no download needed)</span></label>
+  <input type="url" id="sheet_url" name="sheet_url" value="{{ sheet_url }}" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="off" inputmode="url">
+  <div class="help-text">In your sheet click <b>Share</b>, set <b>General access</b> to <b>Anyone with the link</b> (Viewer), then paste the link. <a href="{% url 'help' %}#sheet">More help</a></div>
   <div class="help-text">Duplicate emails are sent only once, and rows with an invalid email are skipped.</div>
 
   <label for="id_pasted_emails">Or type / paste emails <span class="muted">(optional)</span></label>

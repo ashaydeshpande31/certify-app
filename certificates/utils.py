@@ -507,7 +507,7 @@ def send_certificate_email(event, student, sender=None, service=None):
         return True, ""
     except Exception as exc:  # noqa: BLE001 - want to surface any send error to the UI
         student.status = "failed"
-        student.error_message = str(exc)[:300]
+        student.error_message = _uu.friendly_send_error(str(exc))
         student.save()
         return False, str(exc)
 

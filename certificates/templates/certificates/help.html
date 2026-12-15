@@ -1,0 +1,74 @@
+{% extends "certificates/base.html" %}
+{% block title %}Help{% endblock %}
+{% block description %}How to use Certify: send certificates and event updates from your own Gmail, import a Google Sheet, and fix common problems.{% endblock %}
+{% block content %}
+<div class="help-doc">
+  <div class="section-head"><h2 style="margin:0;">Help</h2></div>
+  <p class="muted">Short answers for the things people ask most. Can't find yours? <a href="{{ owner_contact_url }}" target="_blank" rel="noopener">Contact the owner</a>.</p>
+
+  <h2 id="start">Getting started</h2>
+  <details open><summary>Send certificates in 3 steps</summary>
+    <ol>
+      <li>Click <b>Send certificate</b>, upload your blank design (PNG or JPG) and your participant list.</li>
+      <li>Click once on the design where names should go. Pick a font, size and colour.</li>
+      <li>Press <b>Send</b>. Each person gets their own PDF from your own Gmail.</li>
+    </ol>
+  </details>
+  <details><summary>Send one message (update) to everyone</summary>
+    <p>Click <b>Send update</b>, write the subject and message, add your list, and send. Type <code>{name}</code> in the message to greet each person by name.</p>
+  </details>
+  <details><summary>Can I try it without signing in?</summary>
+    <p>Yes. Use <b>Try without signing in</b> on the home page. Sending needs a Google sign-in, because the mail goes from your own Gmail.</p>
+  </details>
+
+  <h2 id="sheet">Using a Google Sheet</h2>
+  <details open><summary>Import a sheet with just a link</summary>
+    <ol>
+      <li>Open your sheet (for example the one linked to your Google Form).</li>
+      <li>Click <b>Share</b>. Under <b>General access</b> choose <b>Anyone with the link</b>, role <b>Viewer</b>.</li>
+      <li>Copy the link from the address bar and paste it into <b>Google Sheet link</b> when you create an event or an update.</li>
+    </ol>
+    <p>The first row needs headers like <b>Name</b> and <b>Email</b>. If your list is on another tab, open that tab first and copy the link from the address bar, because it includes the tab.</p>
+  </details>
+
+  <h2 id="limits">Sending limits</h2>
+  <details><summary>How many emails can I send a day?</summary>
+    <p>A normal Gmail account can send about 500 emails in a rolling 24 hours (Google Workspace about 2000). Mails you send from Gmail yourself count too. The counter at the top shows how many are left.</p>
+  </details>
+  <details><summary>Send 50 a day automatically</summary>
+    <p>On an update or event, tick <b>Auto-continue</b> and set <b>at most 50 people a day</b>. The first batch goes out right away and the rest follow every 24 hours. Sending smaller batches helps your mail stay out of spam.</p>
+  </details>
+
+  <h2 id="errors">Messages you might see</h2>
+  <details><summary>"Third-party login failure" or "Sign-in didn't finish"</summary>
+    <p>Google didn't finish the sign-in. Close the tab, open Certify fresh, press <b>Sign in with Google</b> once, and tick every permission box. Don't refresh or press Back during sign-in. If it keeps failing, clear the site's cookies.</p>
+  </details>
+  <details><summary>"Your Google sign-in expired"</summary>
+    <p>Log out, sign in with Google again, then press send. Only people still waiting are mailed, so nobody gets a duplicate.</p>
+  </details>
+  <details><summary>"Sent" but the person says they got nothing</summary>
+    <p>"Sent" means Gmail accepted the mail. If the address doesn't exist, Google sends you a <b>Delivery Status Notification</b> ("Address not found"). Search your inbox for <code>from:mailer-daemon</code>, fix that address with the pencil on their row, and send again. Also ask them to check Spam.</p>
+  </details>
+  <details><summary>"Sending paused" or "Gmail daily limit reached"</summary>
+    <p>You reached Gmail's 24-hour limit. Nothing is lost. Everyone not yet reached stays waiting. Press send again when room frees up, or turn on Auto-continue.</p>
+  </details>
+  <details><summary>"Couldn't find Name and Email columns"</summary>
+    <p>The first row of your list needs headers such as <b>Name</b> and <b>Email</b>. Fix the header row and upload again.</p>
+  </details>
+  <details><summary>"No email found in that file"</summary>
+    <p>The file has no readable email addresses. Use an Excel, CSV or PDF exported from a spreadsheet, not a photo of a printed page.</p>
+  </details>
+  <details><summary>"That Google Sheet is private"</summary>
+    <p>Set the sheet's <b>General access</b> to <b>Anyone with the link</b> (Viewer) and paste the link again.</p>
+  </details>
+  <details><summary>The site shows a "waking up" screen</summary>
+    <p>Certify is on a free plan that sleeps when nobody visits. The first visit takes up to a minute, then it works normally.</p>
+  </details>
+  <details><summary>"Sign in required" in the demo</summary>
+    <p>The demo can't send mail. Sign in with Google to send for real. If you'd like to be added as a tester, contact the owner.</p>
+  </details>
+
+  <h2 id="privacy">Your data</h2>
+  <p class="muted">Mails go from your own Gmail. Certify only asks to send mail on your behalf, and never reads your inbox. See the <a href="{% url 'privacy_policy' %}">Privacy Policy</a>.</p>
+</div>
+{% endblock %}

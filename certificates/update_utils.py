@@ -126,6 +126,22 @@ AUTH_MESSAGE = (
 )
 
 
+def friendly_send_error(text):
+    """Plain-language reason for a failed mail (the raw text is kept after it for debugging)."""
+    low = (text or "").lower()
+    if any(h in low for h in ("invalid to header", "invalid 'to'", "recipient address required", "invalid recipient")):
+        reason = "This email address looks invalid. Fix it with the pencil on their row, then send again."
+    elif any(h in low for h in ("timed out", "timeout", "connection reset", "connection aborted", "temporarily unavailable", "503", "502")):
+        reason = "The connection to Google dropped. Press send again; people already sent are skipped."
+    elif any(h in low for h in ("too large", "message size", "request payload", "exceeds")):
+        reason = "The attachments make this mail too big for Gmail (25 MB limit). Use smaller files."
+    elif any(h in low for h in ("attachment", "mime")):
+        reason = "An attachment couldn't be added. Check the poster or photo file and try again."
+    else:
+        reason = "Gmail couldn't send this mail."
+    return (reason + " (" + (text or "").strip()[:160] + ")")[:300]
+
+
 def is_auth_error(message):
     text = (message or "").lower()
     return any(hint in text for hint in _AUTH_HINTS)
@@ -319,6 +335,7 @@ def send_update_batch(campaign, sender, batch_size=BATCH_SIZE, budget=TIME_BUDGE
                     note_gmail_refused(campaign.owner)
                 last_error = QUOTA_MESSAGE if is_quota_error(text) else AUTH_MESSAGE
                 break
+            text = friendly_send_error(text)
             last_error = text
             recipient.status = "failed"
             recipient.error_message = text

@@ -5,6 +5,7 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("try/", guest.try_demo, name="try_demo"),
     path("sign-in/", guest.sign_in, name="sign_in"),
+    path("help/", views.help_page, name="help"),
     path("privacy/", views.privacy_policy, name="privacy_policy"),
     path("robots.txt", views.robots_txt, name="robots_txt"),
     path("manifest.webmanifest", views.pwa_manifest, name="pwa_manifest"),

@@ -19,6 +19,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from .sheet_import import SheetError, file_from_sheet_url
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
@@ -119,6 +120,14 @@ def update_create(request):
     subject = clean_subject(request.POST.get("subject", ""))
     message = request.POST.get("message", "").replace("\r\n", "\n").strip()
     list_file = request.FILES.get("recipients_file")
+    sheet_link = request.POST.get("sheet_url", "").strip()
+    sheet_error = ""
+    if not list_file and sheet_link:
+        try:
+            list_file = file_from_sheet_url(sheet_link, who="u:%s" % request.user.pk)
+        except SheetError as exc:
+            sheet_error = str(exc)
+    context["sheet_url"] = sheet_link
     if list_file and list_file.size > 5 * 1024 * 1024:
         messages.error(request, "That list file is over 5 MB. Please upload a smaller file.")
         return render(request, "certificates/update_create.html", context)
@@ -133,8 +142,10 @@ def update_create(request):
         errors.append("The subject is too long — keep it under 200 characters.")
     if not message:
         errors.append("Please write the message you want people to receive.")
-    if not list_file and not pasted_text.strip():
-        errors.append("Please upload a recipient file, or type/paste at least one email address.")
+    if sheet_error:
+        errors.append(sheet_error)
+    elif not list_file and not pasted_text.strip():
+        errors.append("Please upload a recipient file, paste a Google Sheet link, or type at least one email address.")
 
 
     if len(attach_files) > MAX_ATTACHMENTS:

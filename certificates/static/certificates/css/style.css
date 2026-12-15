@@ -1053,3 +1053,12 @@ body::before { transform: translateZ(0); }
 .install-help[hidden] { display: none; }
 .install-help-card { max-width: 380px; width: 100%; padding: 22px; border-radius: 16px; background: var(--ink-800); border: 1px solid var(--accent-soft); text-align: center; }
 .install-help-card h3 { margin: 0 0 8px; }
+
+.help-link { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 700; }
+.help-doc { max-width: 760px; margin: 0 auto; }
+.help-doc h2 { margin: 34px 0 10px; }
+.help-doc details { background: var(--ink-800); border: 1px solid var(--ink-border); border-radius: 12px; padding: 12px 16px; margin: 10px 0; }
+.help-doc summary { cursor: pointer; font-weight: 600; }
+.help-doc details[open] summary { margin-bottom: 8px; }
+.help-doc p, .help-doc li { color: var(--text-mid); }
+.help-doc code { background: var(--ink-700); padding: 1px 6px; border-radius: 5px; }

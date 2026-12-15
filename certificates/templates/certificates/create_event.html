@@ -54,7 +54,9 @@
     {% endif %}
     <div id="excel-file-error" class="field-error" role="alert" style="display:none;"></div>
     <input type="hidden" name="photo_emails" id="photo_emails" value="">
-    <div class="help-text">Tip: if you're collecting responses through a Google Form, download the linked Google Sheet as .xlsx and upload it here. A PDF works too, but only if it's exported directly from a spreadsheet or form — not a photo or scan of a printed page.</div>
+    <label for="sheet_url" style="margin-top:14px;">Or paste a Google Sheet link <span class="muted">(no download needed)</span></label>
+    <input type="url" id="sheet_url" name="sheet_url" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="off" inputmode="url">
+    <div class="help-text">Collecting responses with a Google Form? Open the linked sheet, click <b>Share</b>, set <b>General access</b> to <b>Anyone with the link</b> (Viewer), and paste the link here. The sheet needs "Name" and "Email" column headers. <a href="{% url 'help' %}#sheet">More help</a></div>
   </div>
 
   <div id="quick-send-mode" style="display: none;">
@@ -97,6 +99,15 @@ document.querySelectorAll('.file-drop input[type=file]').forEach(function (input
   
   if (!excelInput || !errorBox || !submitBtn || !form || !modeRadios.length) return;
 
+  const sheetInput = document.getElementById('sheet_url');
+  function syncSheet() {
+    // a pasted sheet link replaces the file, so the file box must not block the form
+    const isQuick = document.querySelector('input[name="participant-mode"]:checked').value === 'quick-send';
+    if (isQuick || (sheetInput && sheetInput.value.trim())) excelInput.removeAttribute('required');
+    else excelInput.setAttribute('required', 'required');
+  }
+  if (sheetInput) sheetInput.addEventListener('input', syncSheet);
+
   function updateModeDisplay() {
     const isQuickSend = document.querySelector('input[name="participant-mode"]:checked').value === 'quick-send';
     if (isQuickSend) {
@@ -107,6 +118,7 @@ document.querySelectorAll('.file-drop input[type=file]').forEach(function (input
       uploadMode.style.display = 'block';
       quickSendMode.style.display = 'none';
       excelInput.setAttribute('required', 'required');
+      syncSheet();
     }
   }
 

@@ -10,6 +10,7 @@ from io import BytesIO
 
 from django.db.models import Count, Max, Q
 from django.http import Http404, HttpResponse, JsonResponse
+from .sheet_import import SheetError, file_from_sheet_url
 from PIL import Image
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -74,9 +75,13 @@ def privacy_policy(request):
     return render(request, "certificates/privacy.html", {"last_updated": timezone.now().strftime("%B %Y")})
 
 
+def help_page(request):
+    return render(request, "certificates/help.html")
+
+
 def robots_txt(request):
     site = getattr(settings, "SITE_URL", "").rstrip("/")
-    body = "User-agent: *\nAllow: /$\nAllow: /privacy/\nAllow: /terms/\nAllow: /sitemap.xml\nDisallow: /\n"
+    body = "User-agent: *\nAllow: /$\nAllow: /privacy/\nAllow: /terms/\nAllow: /help/\nAllow: /sitemap.xml\nDisallow: /\n"
     if site.startswith("https://"):
         body += "\nSitemap: %s/sitemap.xml\n" % site
     return HttpResponse(body, content_type="text/plain")
@@ -131,7 +136,7 @@ def service_worker(request):
 
 def sitemap_xml(request):
     site = getattr(settings, "SITE_URL", "").rstrip("/")
-    urls = "".join("<url><loc>%s%s</loc></url>" % (site, path) for path in ("/", "/privacy/", "/terms/"))
+    urls = "".join("<url><loc>%s%s</loc></url>" % (site, path) for path in ("/", "/help/", "/privacy/", "/terms/"))
     xml = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">%s</urlset>' % urls
     return HttpResponse(xml, content_type="application/xml")
 
@@ -244,7 +249,16 @@ def create_event(request):
         return redirect("home")
     if request.method == "POST":
         is_quick_send = request.POST.get("participant-mode") == "quick-send"
-        form = EventCreateForm(request.POST, request.FILES, is_quick_send=is_quick_send)
+        files = request.FILES
+        sheet_link = request.POST.get("sheet_url", "").strip()
+        if sheet_link and not is_quick_send and not request.FILES.get("excel_file"):
+            try:
+                files = request.FILES.copy()
+                files["excel_file"] = file_from_sheet_url(sheet_link, who="u:%s" % request.user.pk)
+            except SheetError as exc:
+                messages.error(request, str(exc) + " Your design image wasn't kept, so choose it again.")
+                return redirect("create_event")
+        form = EventCreateForm(request.POST, files, is_quick_send=is_quick_send)
         if form.is_valid():
             # Read the participant list FIRST (before saving anything), so a photo or an empty file
             # is rejected straight away instead of after the design image has been stored.
