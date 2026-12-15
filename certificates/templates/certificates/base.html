@@ -416,18 +416,26 @@
       ? (q.left === 0 ? 'Next room frees up in ' : 'Your oldest mail leaves the 24-hour window in ') + when(q.frees_at) + '.'
       : 'Nothing sent in the last 24 hours.';
   }
+  const CK = 'certify.quota';
+  function remember(q) { try { sessionStorage.setItem(CK, JSON.stringify({ q: q, t: Date.now() })); } catch (e) {} }
   async function load() {
     try {
       const r = await fetch(url, { credentials: 'same-origin' });
-      if (r.ok) paint(await r.json());
+      if (r.ok) { const q = await r.json(); paint(q); remember(q); }
     } catch (e) {}
   }
+  // show the last known number at once, so it never flashes "… / …" when you change page
+  let fresh = false;
+  try {
+    const c = JSON.parse(sessionStorage.getItem(CK) || 'null');
+    if (c && c.q) { paint(c.q); fresh = Date.now() - c.t < 20000; }
+  } catch (e) {}
   function csrf() { const m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : ''; }
   $('qp-out-save').addEventListener('click', async function () {
     const fd = new FormData(); fd.append('count', String(Math.max(parseInt($('qp-out-n').value, 10) || 0, 0)));
     try {
       const r = await fetch("{% url 'quota_outside' %}", { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': csrf() }, body: fd });
-      if (r.ok) paint(await r.json());
+      if (r.ok) { const q = await r.json(); paint(q); remember(q); }
     } catch (e) {}
   });
   function close() { pop.hidden = true; pill.setAttribute('aria-expanded', 'false'); }
@@ -446,7 +454,7 @@
     load();
   });
   // fetch the count when the browser is idle, so it never delays the first paint
-  if (window.requestIdleCallback) requestIdleCallback(load, { timeout: 2500 }); else setTimeout(load, 800);
+  if (!fresh) { if (window.requestIdleCallback) requestIdleCallback(load, { timeout: 2500 }); else setTimeout(load, 800); }
 })();
 </script>
 {% endif %}
@@ -602,5 +610,20 @@ window.certifyGuestBlock = function () {
 })();
 </script>
 {% endif %}
+<script>
+(function () {
+  // warm up a menu page as soon as a finger or mouse is on it, so the click feels instant
+  const done = {};
+  function warm(e) {
+    const a = e.target.closest && e.target.closest('.topnav a[href], .brand[href]');
+    if (!a || a.origin !== location.origin || a.href === location.href || done[a.href]) return;
+    done[a.href] = 1;
+    const l = document.createElement('link'); l.rel = 'prefetch'; l.href = a.href; l.as = 'document';
+    document.head.appendChild(l);
+  }
+  document.addEventListener('pointerover', warm, { passive: true });
+  document.addEventListener('touchstart', warm, { passive: true });
+})();
+</script>
 </body>
 </html>
