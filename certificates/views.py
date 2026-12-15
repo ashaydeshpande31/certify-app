@@ -829,6 +829,79 @@ def student_toggle_extra(request, event_id, student_id):
 
 
 @login_required
+@throttle("add-list", 40, 3600, kind="page", methods=("POST",))
+@require_POST
+def student_add_from_list(request, event_id):
+    """Late sign-ups: read a file or Google Sheet link again and add ONLY the people who are not on this event yet.
+    Anyone already on the list (sent or not) or removed earlier is skipped, so nobody gets a second certificate."""
+    event = get_object_or_404(Event.objects.defer("extra_data"), id=event_id, owner=request.user)
+    up = request.FILES.get("list_file")
+    link = request.POST.get("sheet_url", "").strip()
+    if not up and link:
+        try:
+            up = file_from_sheet_url(link, who="u:%s" % request.user.pk)
+        except SheetError as exc:
+            messages.error(request, str(exc))
+            return redirect("student_list", event_id=event.id)
+    if not up:
+        messages.error(request, "Choose a file or paste a Google Sheet link first.")
+        return redirect("student_list", event_id=event.id)
+    if up.size > 5 * 1024 * 1024:
+        messages.error(request, "That list file is over 5 MB. Please upload a smaller file.")
+        return redirect("student_list", event_id=event.id)
+    if (up.name or "").lower().endswith(IMAGE_EXTENSIONS):
+        messages.error(request, "Photos can't be added here. Upload an Excel, CSV or PDF list, or add the person by hand.")
+        return redirect("student_list", event_id=event.id)
+    try:
+        rows = parse_excel(up)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect("student_list", event_id=event.id)
+    except Exception:  # noqa: BLE001 - unreadable file
+        rows = []
+    if not rows:
+        messages.error(request, "No email found in that file. Upload an Excel, CSV or PDF list with Name and Email columns.")
+        return redirect("student_list", event_id=event.id)
+
+    have = {e.lower() for e in event.students.values_list("email", flat=True)}
+    removed = {e.lower() for e in event.deleted_entries.values_list("email", flat=True)}
+    good, bad, already = [], [], []
+    for r in rows:
+        name = tidy_name(r["name"])
+        email = r["email"].strip()
+        shown = f"{name} {email}".strip()
+        try:
+            validate_email(email)
+        except DjangoValidationError:
+            bad.append(shown)
+            continue
+        if not name:
+            bad.append(shown)
+            continue
+        key = email.lower()
+        if key in have:
+            already.append(shown)
+            continue
+        if key in removed:
+            already.append(shown + " (you removed this person earlier)")
+            continue
+        have.add(key)
+        good.append(Student(event=event, name=name, email=email, tier=(r.get("tier") or 0) if event.multi_design else 0))
+    if good:
+        Student.objects.bulk_create(good)
+    request.session[f"import_report_event_{event.id}"] = {
+        "loaded": len(good), "is_add": True,
+        "bad": bad[:50], "bad_n": len(bad),
+        "dupes": already[:50], "dupe_n": len(already),
+    }
+    if good:
+        messages.success(request, f"Added {len(good)} new {'person' if len(good) == 1 else 'people'}. {len(already)} already on the list {'was' if len(already) == 1 else 'were'} skipped, so nobody gets a second certificate. Press Send to mail only the new people.")
+    else:
+        messages.info(request, "Nobody new in that file. Everyone in it is already on this list.")
+    return redirect("student_list", event_id=event.id)
+
+
+@login_required
 @require_POST
 def student_set_tier(request, event_id, student_id):
     """Change one person's place (participant, 1st, 2nd, 3rd) from the list."""

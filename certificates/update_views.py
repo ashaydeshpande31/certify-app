@@ -311,6 +311,68 @@ def update_add_recipient(request, campaign_id):
 
 @login_required
 @require_POST
+def update_add_from_list(request, campaign_id):
+    """Late sign-ups: read a file or Google Sheet link again and add ONLY people who are not on this update yet."""
+    campaign = get_object_or_404(UpdateCampaign, id=campaign_id, owner=request.user)
+    up = request.FILES.get("list_file")
+    link = request.POST.get("sheet_url", "").strip()
+    if not up and link:
+        try:
+            up = file_from_sheet_url(link, who="u:%s" % request.user.pk)
+        except SheetError as exc:
+            messages.error(request, str(exc))
+            return redirect("update_detail", campaign_id=campaign.id)
+    if not up:
+        messages.error(request, "Choose a file or paste a Google Sheet link first.")
+        return redirect("update_detail", campaign_id=campaign.id)
+    if up.size > 5 * 1024 * 1024:
+        messages.error(request, "That list file is over 5 MB. Please upload a smaller file.")
+        return redirect("update_detail", campaign_id=campaign.id)
+    if up.name.lower().endswith(IMAGE_EXTENSIONS):
+        messages.error(request, "Photos can't be added here. Upload an Excel, CSV, TXT or PDF list.")
+        return redirect("update_detail", campaign_id=campaign.id)
+    try:
+        rows = parse_recipient_file(up)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect("update_detail", campaign_id=campaign.id)
+    except Exception:  # noqa: BLE001
+        rows = []
+    if not rows:
+        messages.error(request, "No email found in that file.")
+        return redirect("update_detail", campaign_id=campaign.id)
+
+    clean, bad, dupes = _clean_recipients(rows)
+    have = {e.lower() for e in campaign.recipients.values_list("email", flat=True)}
+    removed = {e.lower() for e in campaign.deleted_entries.values_list("email", flat=True)}
+    fresh, already = [], []
+    for r in clean:
+        key = r["email"].lower()
+        if key in have:
+            already.append(f"{r['name']} {r['email']}")
+        elif key in removed:
+            already.append(f"{r['name']} {r['email']} (you removed this person earlier)")
+        else:
+            fresh.append(r)
+    if len(have) + len(fresh) > MAX_RECIPIENTS:
+        messages.error(request, f"That would go over the limit of {MAX_RECIPIENTS} people per update.")
+        return redirect("update_detail", campaign_id=campaign.id)
+    if fresh:
+        UpdateRecipient.objects.bulk_create([UpdateRecipient(campaign=campaign, name=r["name"], email=r["email"]) for r in fresh])
+    request.session[f"import_report_{campaign.id}"] = {
+        "loaded": len(fresh), "is_add": True,
+        "bad": bad[:50], "bad_n": len(bad),
+        "dupes": (already + dupes)[:50], "dupe_n": len(already) + len(dupes),
+    }
+    if fresh:
+        messages.success(request, f"Added {len(fresh)} new {'person' if len(fresh) == 1 else 'people'}. Everyone already on the list was skipped. Use the send button to mail only the new people.")
+    else:
+        messages.info(request, "Nobody new in that file. Everyone in it is already on this list.")
+    return redirect("update_detail", campaign_id=campaign.id)
+
+
+@login_required
+@require_POST
 @throttle("send", 120, 60, kind="send")
 def update_send_batch(request, campaign_id):
     """Sends one small batch and reports progress as JSON. The page calls this

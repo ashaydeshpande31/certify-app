@@ -102,8 +102,8 @@
 <div class="form-card list-check" style="margin-bottom:24px; max-width:none;">
   <div class="lc-title">List check</div>
   <div class="lc-stats">
-    <span class="lc-stat"><b>{{ report.loaded }}</b> people loaded</span>
-    {% if report.dupe_n %}<span class="lc-stat is-warn"><b>{{ report.dupe_n }}</b> duplicate(s) skipped</span>{% endif %}
+    <span class="lc-stat"><b>{{ report.loaded }}</b> {% if report.is_add %}new people added{% else %}people loaded{% endif %}</span>
+    {% if report.dupe_n %}<span class="lc-stat is-warn"><b>{{ report.dupe_n }}</b> {% if report.is_add %}already on the list, skipped{% else %}duplicate(s) skipped{% endif %}</span>{% endif %}
     {% if report.bad_n %}<span class="lc-stat is-bad"><b>{{ report.bad_n }}</b> invalid email(s) skipped</span>{% endif %}
     {% if typos %}<span class="lc-stat is-warn"><b>{{ typos|length }}</b> possible typo(s)</span>{% endif %}
   </div>
@@ -243,6 +243,17 @@
     <button type="submit" class="btn btn-primary btn-sm">Save changes</button>
   </div>
 </form>
+
+<section class="form-card addlist-card" style="margin-bottom:24px; max-width:none;" aria-labelledby="addlist-title">
+  <h3 id="addlist-title" style="margin:0 0 4px;font-size:1rem;">Add late sign-ups</h3>
+  <p class="muted" style="margin:0 0 10px;">Upload the updated file or paste the sheet link again. Only people who are <b>not on this list yet</b> are added. Everyone already here, sent or not, is skipped, so nobody gets a second message.</p>
+  <form method="post" action="{% url 'update_add_from_list' campaign.id %}" enctype="multipart/form-data" class="addlist-form">
+    {% csrf_token %}
+    <input type="file" name="list_file" accept=".csv,.xlsx,.xls,.pdf,.txt" aria-label="Updated list file">
+    <input type="url" name="sheet_url" placeholder="or paste the Google Sheet link" aria-label="Google Sheet link" inputmode="url">
+    <button type="submit" class="btn btn-sm btn-primary">Add new people</button>
+  </form>
+</section>
 
 <form method="post" action="{% url 'update_add_recipient' campaign.id %}" class="form-card" style="margin-bottom:24px; max-width:none;">
   {% csrf_token %}

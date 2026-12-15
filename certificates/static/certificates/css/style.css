@@ -1104,3 +1104,8 @@ html, body { max-width: 100%; overflow-x: clip; }
   .topnav a.is-active { background: var(--accent-wash); color: var(--accent-soft) !important; }
   .topnav a.is-active svg { stroke: var(--accent-soft); }
 }
+
+.addlist-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.addlist-form input[type="file"] { flex: 1 1 220px; min-width: 0; }
+.addlist-form input[type="url"] { flex: 1 1 240px; min-width: 0; }
+@media (max-width: 720px) { .addlist-form .btn { width: 100%; } }
