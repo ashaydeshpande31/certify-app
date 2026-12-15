@@ -1098,7 +1098,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 }
 
 /* current page is the blue one */
-.topnav a.is-active { background: var(--accent); color: #fff !important; font-weight: 600; }
+.topnav a.is-active { background: var(--accent); color: #fff !important; }
 .topnav a.is-active:hover { background: var(--accent-hover); color: #fff; }
 @media (max-width: 720px) {
   .topnav a.is-active { background: var(--accent-wash); color: var(--accent-soft) !important; }
@@ -1122,3 +1122,13 @@ html, body { max-width: 100%; overflow-x: clip; }
 
 /* keep the page in the same place on short and long pages (a scrollbar appearing used to push everything sideways) */
 html { scrollbar-gutter: stable; }
+
+/* top panel never moves: every item has a fixed width, whatever page or state */
+.topnav a, .nav-link-btn { font-weight: 500; }
+.topnav a.is-active { font-weight: 500; }
+@media (min-width: 721px) {
+  .quota-pill { width: 138px; min-width: 138px; justify-content: center; }
+  .install-btn[hidden] { display: inline-flex !important; visibility: hidden; }
+  .nav-user { width: 190px; max-width: 190px; }
+}
+.topbar .top-right, .topbar .topnav { flex-shrink: 0; }
