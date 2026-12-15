@@ -1081,3 +1081,19 @@ body::before { transform: translateZ(0); }
 .tier-counts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .tier-counts span { padding: 4px 12px; border-radius: 999px; background: var(--ink-700); border: 1px solid var(--ink-border); font-size: .85rem; }
 .tier-counts b { color: var(--accent-soft); }
+
+/* phone header: everything must fit the screen width, no sideways gap */
+html, body { max-width: 100%; overflow-x: clip; }
+@media (max-width: 720px) {
+  .topbar { gap: 6px; padding: 8px 3vw; }
+  .topbar .brand { min-width: 0; flex: 0 1 auto; }
+  .topbar .brand { font-size: 38px; }
+  .top-right { flex: 0 0 auto; gap: 6px; min-width: 0; }
+  .top-right .theme-toggle { width: 38px; height: 38px; min-width: 38px; padding: 0; font-size: 1rem; display: inline-flex; align-items: center; justify-content: center; }
+  .top-right .help-link { display: none; } /* Help stays in the footer and the sending-limit box */
+  .quota-pill { padding: 6px 9px; font-size: 0.74rem; }
+}
+@media (max-width: 400px) {
+  .topbar .brand { font-size: 32px; }
+  .quota-pill { padding: 5px 8px; font-size: 0.7rem; gap: 5px; }
+}
