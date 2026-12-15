@@ -464,6 +464,8 @@
     const mark = document.getElementById('mark3d'), plane = document.getElementById('orbit-plane');
     if (!mark) return;
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // phones: keep the badge still and light (no 8 stacked layers, no flying plane running on every page)
+    if (window.matchMedia && window.matchMedia('(max-width: 720px), (pointer: coarse)').matches) { if (plane) plane.style.display = 'none'; return; }
     const src = mark.getAttribute('data-src');
     for (let i = 1; i < 8; i++) {
       const im = document.createElement('img');

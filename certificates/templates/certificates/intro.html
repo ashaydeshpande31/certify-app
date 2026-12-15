@@ -17,7 +17,8 @@
   var seen = false;
   try { seen = sessionStorage.getItem('certify-intro') === '1'; } catch (e) {}
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (seen || reduce) { box.remove(); return; }
+  var phone = window.matchMedia && window.matchMedia('(max-width: 720px)').matches;   // phones skip the 3 second flight: straight to the app
+  if (seen || reduce || phone) { box.remove(); return; }
   try { sessionStorage.setItem('certify-intro', '1'); } catch (e) {}
   window.certifyIntro = true;          // tells the header to keep its own plane hidden until we arrive
   box.hidden = false;

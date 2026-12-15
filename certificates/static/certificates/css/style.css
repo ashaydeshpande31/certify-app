@@ -1132,3 +1132,18 @@ html { scrollbar-gutter: stable; }
   .nav-user { width: 190px; max-width: 190px; }
 }
 .topbar .top-right, .topbar .topnav { flex-shrink: 0; }
+
+/* ---- phone polish: no tap delay or grey flash, no zoom-in on inputs, nothing hidden behind the bottom bar ---- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+a, button, summary, label, select, input[type="checkbox"], input[type="radio"], [role="button"] { touch-action: manipulation; }
+@media (max-width: 720px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea { font-size: 16px; }
+  .page { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .topnav { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .topbar { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+  .table-card { -webkit-overflow-scrolling: touch; }
+  /* lighter on phones: no blurred glass layers */
+  .quota-pop, .drawer, .install-help { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .mark3d { transform: none !important; animation: none !important; }
+}
+img, svg, video { max-width: 100%; }
