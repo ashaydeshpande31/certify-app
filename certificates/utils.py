@@ -399,6 +399,14 @@ def render_certificate_pdf_bytes(event, student_name, tier=0):
     return buffer.getvalue()
 
 
+def _place_phrase(event, student):
+    """"1st place" / "2nd place" / "3rd place" for winners of an event with separate designs, else ""."""
+    tier = getattr(student, "tier", 0)
+    if tier in (1, 2, 3) and getattr(event, "multi_design", False):
+        return {1: "1st place", 2: "2nd place", 3: "3rd place"}[tier]
+    return ""
+
+
 def _build_email_body(event, student, verify_url=None, subject=None):
     """Certificate email text. The body starts with a "Subject:" line so the
     reader sees it in the message too. (verify_url is kept only so older calls
@@ -406,10 +414,15 @@ def _build_email_body(event, student, verify_url=None, subject=None):
     lines = []
     if subject:
         lines += [f"Subject: {subject}", ""]
+    place = _place_phrase(event, student)
+    if place:
+        intro = f'Congratulations on securing {place} in "{event.name}"! Please find attached your certificate.'
+    else:
+        intro = f'Congratulations! Please find attached your certificate for "{event.name}".'
     lines += [
         f"Hi {student.name},",
         "",
-        f'Congratulations! Please find attached your certificate for "{event.name}".',
+        intro,
         "Feel free to download it and share it on LinkedIn.",
     ]
     if event.message:
@@ -521,9 +534,10 @@ def send_certificate_email(event, student, sender=None, service=None):
     Returns (ok, error_message).
     """
     from . import update_utils as _uu  # imported here: update_utils imports this module
-    subject = _uu.clean_subject(f"Your Certificate - {event.name}")
+    place = _place_phrase(event, student)
+    subject = _uu.clean_subject(f"Your {place} Certificate - {event.name}" if place else f"Your Certificate - {event.name}")
     body = _build_email_body(event, student, None, subject=subject)
-    attachment_name = _safe_filename(student.name) + "_certificate.pdf"
+    attachment_name = _safe_filename(student.name) + ("_" + place.replace(" ", "_") if place else "") + "_certificate.pdf"
 
     try:
         attachment_bytes = render_certificate_pdf_bytes(event, student.name, getattr(student, "tier", 0))
