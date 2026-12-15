@@ -525,6 +525,11 @@ def cron_continue(request):
     if not secret or not hmac.compare_digest(key.encode(), secret.encode()):
         return JsonResponse({"error": "forbidden"}, status=403)
 
+    # Automatic sending has been removed: switch off anything still left on and stop here.
+    off = UpdateCampaign.objects.filter(auto_continue=True).update(auto_continue=False, auto_status="")
+    off += Event.objects.filter(auto_continue=True).update(auto_continue=False, auto_status="")
+    return JsonResponse({"ok": True, "message": "Automatic sending is turned off.", "switched_off": off})
+
     started = time.monotonic()
     results = []
     used_by_owner = {}

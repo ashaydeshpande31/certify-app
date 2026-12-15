@@ -154,27 +154,6 @@
 </div>
 {% endif %}
 
-{% if plan %}
-<div class="form-card" style="margin-bottom:24px; max-width:none;">
-  <label style="margin-top:0;">Automatic sending plan</label>
-  <div style="font-size:1.15rem;"><b>{{ sent_count }}</b> of {{ total }} sent &middot; <b>{{ plan.pending }}</b> waiting</div>
-  <div class="send-bar" style="margin:10px 0 10px;"><span style="width:{% widthratio sent_count total 100 %}%;"></span></div>
-  <ul style="margin:0; padding-left:18px; line-height:1.7;">
-    <li><b>Per day:</b> {{ plan.per_day }} people{% if not plan.cap %} (as fast as your Gmail limit allows){% endif %}</li>
-    <li><b>In the last 24 hours:</b> {{ plan.today_sent }} sent by this update{% if plan.room_now %}, room for {{ plan.room_now }} more right now{% endif %}</li>
-    {% if plan.next_at %}
-    <li><b>Next batch:</b> {{ plan.next_count }} people on {{ plan.next_at|date:"j M, g:i A" }} (when the first sends pass 24 hours)</li>
-    {% elif plan.room_now %}
-    <li><b>Next batch:</b> sending now, up to {{ plan.room_now }} more</li>
-    {% endif %}
-    {% if plan.finish_at and plan.pending > plan.room_now %}
-    <li><b>Everyone done by about:</b> {{ plan.finish_at|date:"j M, g:i A" }} ({{ plan.days_left }} day{{ plan.days_left|pluralize }} in total)</li>
-    {% endif %}
-  </ul>
-  <div class="help-text" style="margin-top:8px;">Each day's batch is sent by the scheduled check, so you don't need to keep this page open after the first batch. Turn auto-continue off below to stop.</div>
-</div>
-{% endif %}
-
 <div class="form-card" style="margin-bottom:24px; max-width:none;">
   <label style="margin-top:0;">Gmail sending in the last 24 hours</label>
   <div style="font-size:1.05rem;"><b id="quota-used">{{ used_24h }}</b> of about {{ daily_limit }} emails</div>
@@ -183,37 +162,10 @@
 
   {% if pending_count %}
     {% if over_quota %}
-      <div class="flash flash-error" style="margin-top:14px;">{{ pending_count }} people are still waiting, but you can send about {{ quota_left }} more right now. Turn on auto-continue below and the rest go out by themselves as your limit frees up.</div>
-    {% endif %}
-    <form method="post" action="{% url 'update_toggle_auto' campaign.id %}" style="margin-top:14px;">
-      {% csrf_token %}
-      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px;">
-        <label style="display:flex; align-items:center; gap:10px; margin:0; cursor:pointer; color:var(--text-hi);">
-          <input type="checkbox" name="auto" value="on" {% if campaign.auto_continue %}checked{% endif %} style="width:18px; height:18px;">
-          Auto-continue: send the rest automatically
-        </label>
-        <label for="daily-cap" style="margin:0;">at most</label>
-        <input type="number" id="daily-cap" name="daily_cap" min="0" max="500" value="{% if campaign.daily_cap %}{{ campaign.daily_cap }}{% elif campaign.auto_continue %}0{% else %}50{% endif %}" inputmode="numeric" style="width:90px;">
-        <span class="muted">people a day (0 = as fast as Gmail allows)</span>
-        <button type="submit" class="btn btn-ghost btn-sm">Save</button>
-      </div>
-    </form>
-    {% if campaign.auto_continue %}
-      <div class="help-text" style="margin-top:8px;"><b>{{ campaign.auto_status|default:"Waiting for the next scheduled check." }}</b>{% if not cron_ready %} The scheduled link isn't set up yet, so nothing will send on its own until it is (see below).{% endif %}</div>
+      <div class="flash flash-error" style="margin-top:14px;">{{ pending_count }} people are still waiting, but you can send about {{ quota_left }} more right now. Send the rest after your limit frees up (Google counts a rolling 24 hours).</div>
     {% endif %}
   {% endif %}
 
-  <details style="margin-top:14px;">
-    <summary style="cursor:pointer; font-weight:600;">How auto-continue works</summary>
-    <div class="help-text" style="margin-top:8px;">
-      Google lets a normal Gmail account send about {{ daily_limit }} emails per rolling 24 hours. With auto-continue on, a check runs every minute and sends the waiting people, always stopping about 50 short of the limit so your own mail keeps working. As earlier sends pass 24 hours, it carries on by itself.
-      <ol style="margin:10px 0 0 18px; padding:0;">
-        <li>One-time setup: in Render, open your service, then Environment, and add <b>CRON_SECRET</b> with any long random text.</li>
-        <li>On cron-job.org, create a job with the address <b>https://{{ request.get_host }}/cron/continue/?key=YOUR_CRON_SECRET</b> that runs every 1 minute.</li>
-        <li>While your Google app is in Testing mode, your sign-in expires after 7 days. If the status says so, log in again.</li>
-      </ol>
-    </div>
-  </details>
 </div>
 
 <div class="form-card" style="margin-bottom:24px; max-width:none;">
@@ -494,7 +446,6 @@ function toggleRecipientEdit(id) {
       endWith('is-paused', 'Sending stopped', err.message, 'Reload the page to continue.', 'Close', function () { window.location.href = location.pathname; });
     }
   }
-  if (location.search.indexOf('autostart=1') !== -1) autoRun();
 
   sendBtn.addEventListener('click', async function () {
     const ok = await window.certifyConfirmSend({{ pending_count }}, 'this update');
