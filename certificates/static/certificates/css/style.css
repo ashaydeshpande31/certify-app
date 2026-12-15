@@ -721,7 +721,6 @@ tbody tr:hover { background: var(--accent-wash); }
     font-size: 0.7rem; font-weight: 600; line-height: 1.1; text-align: center;
     background: none; color: var(--text-mid) !important; border: 0;
   }
-  .topnav .nav-cta { color: var(--accent-soft) !important; }
   .topnav a:active, .topnav .nav-link-btn:active { background: var(--accent-wash); }
   .topnav svg { width: 22px; height: 22px; }
   .lbl-long { display: none; }
@@ -1096,4 +1095,12 @@ html, body { max-width: 100%; overflow-x: clip; }
 @media (max-width: 400px) {
   .topbar .brand { font-size: 32px; }
   .quota-pill { padding: 5px 8px; font-size: 0.7rem; gap: 5px; }
+}
+
+/* current page is the blue one */
+.topnav a.is-active { background: var(--accent); color: #fff !important; font-weight: 600; }
+.topnav a.is-active:hover { background: var(--accent-hover); color: #fff; }
+@media (max-width: 720px) {
+  .topnav a.is-active { background: var(--accent-wash); color: var(--accent-soft) !important; }
+  .topnav a.is-active svg { stroke: var(--accent-soft); }
 }
