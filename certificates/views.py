@@ -82,6 +82,53 @@ def robots_txt(request):
     return HttpResponse(body, content_type="text/plain")
 
 
+def pwa_manifest(request):
+    """Lets phones install Certify like an app (Add to Home screen)."""
+    from django.templatetags.static import static
+    data = {
+        "name": "Certify",
+        "short_name": "Certify",
+        "description": "Send certificates and event updates from your own Gmail.",
+        "start_url": "/?source=pwa",
+        "scope": "/",
+        "display": "standalone",
+        "orientation": "portrait",
+        "background_color": "#0a1020",
+        "theme_color": "#0a1020",
+        "icons": [
+            {"src": static("certificates/icons/icon-192.png"), "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": static("certificates/icons/icon-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": static("certificates/icons/icon-maskable-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        ],
+    }
+    resp = JsonResponse(data, content_type="application/manifest+json")
+    resp["Cache-Control"] = "public, max-age=3600"
+    return resp
+
+
+SERVICE_WORKER_JS = """// Certify service worker: makes the app installable. It never stores pages or
+// sign-in data; it only shows a small message when the phone is offline.
+self.addEventListener('install', function () { self.skipWaiting(); });
+self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
+self.addEventListener('fetch', function (e) {
+  if (e.request.mode !== 'navigate') return;
+  e.respondWith(fetch(e.request).catch(function () {
+    return new Response('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Certify</title>' +
+      '<body style="font-family:system-ui;background:#0a1020;color:#e8ecf8;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center">' +
+      '<div><h2>You are offline</h2><p>Connect to the internet and open Certify again.</p></div>',
+      { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  }));
+});
+"""
+
+
+def service_worker(request):
+    resp = HttpResponse(SERVICE_WORKER_JS, content_type="application/javascript")
+    resp["Service-Worker-Allowed"] = "/"
+    resp["Cache-Control"] = "no-cache"
+    return resp
+
+
 def sitemap_xml(request):
     site = getattr(settings, "SITE_URL", "").rstrip("/")
     urls = "".join("<url><loc>%s%s</loc></url>" % (site, path) for path in ("/", "/privacy/", "/terms/"))

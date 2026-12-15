@@ -1045,3 +1045,11 @@ body::before { transform: translateZ(0); }
 .font-panel[hidden] { display: none; }
 .font-panel input[type=search], .font-panel select { width: 100%; margin-bottom: 8px; }
 .font-panel .font-list { max-height: 240px; }
+
+/* install-app button and help */
+.install-btn[hidden] { display: none; }
+.install-btn { color: var(--accent-soft); border-color: var(--accent-soft); }
+.install-help { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(6,10,20,.6); }
+.install-help[hidden] { display: none; }
+.install-help-card { max-width: 380px; width: 100%; padding: 22px; border-radius: 16px; background: var(--ink-800); border: 1px solid var(--accent-soft); text-align: center; }
+.install-help-card h3 { margin: 0 0 8px; }

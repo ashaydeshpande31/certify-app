@@ -5,6 +5,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0a1020">
+<link rel="manifest" href="{% url 'pwa_manifest' %}">
+<link rel="apple-touch-icon" href="{% static 'certificates/icons/apple-touch-icon.png' %}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Certify">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="{% block description %}Send personalised certificates and event updates to your participants from your own Gmail. Free for event organisers and student clubs.{% endblock %}">
 {% if google_site_verification %}<meta name="google-site-verification" content="{{ google_site_verification }}">
 {% endif %}<link rel="canonical" href="{{ canonical_url }}">
@@ -73,6 +79,7 @@
     <a href="/accounts/google/login/?process=login" class="nav-cta nav-signin">Sign in with Google</a>
     {% endif %}
     {% if user.is_authenticated %}<a href="{% url 'settings' %}" class="theme-toggle settings-link" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙️</span></a>{% endif %}
+    <button id="install-btn" class="theme-toggle install-btn" type="button" hidden aria-label="Install Certify app" title="Install app"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch between dark and light theme"><span aria-hidden="true">🌙</span></button>
   </div>
 </header>
@@ -513,6 +520,52 @@
       root.setAttribute('data-theme', next);
       try { localStorage.setItem('certify-theme', next); } catch (e) {}
       btn.firstElementChild.textContent = next === 'dark' ? '🌙' : '☀️';
+    });
+  })();
+</script>
+<div id="install-help" class="install-help" hidden role="dialog" aria-modal="true" aria-labelledby="install-help-title">
+  <div class="install-help-card">
+    <h3 id="install-help-title">Install Certify on your phone</h3>
+    <p class="muted" id="install-help-text"></p>
+    <button type="button" class="btn btn-primary" id="install-help-close">Got it</button>
+  </div>
+</div>
+<script>
+  (function () {
+    var btn = document.getElementById('install-btn');
+    var help = document.getElementById('install-help');
+    var helpText = document.getElementById('install-help-text');
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {}); });
+    }
+    if (!btn) return;
+    var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+    if (standalone) return;                         // already installed: no button
+    var ua = navigator.userAgent || '';
+    var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var isMobile = isIOS || /Android|Mobile/i.test(ua);
+    var deferred = null;
+
+    function showHelp() {
+      helpText.textContent = isIOS
+        ? 'Tap the Share button at the bottom of Safari, then choose "Add to Home Screen" and tap Add.'
+        : 'Open your browser menu (the three dots), then choose "Install app" or "Add to Home screen".';
+      help.hidden = false;
+    }
+    document.getElementById('install-help-close').addEventListener('click', function () { help.hidden = true; });
+    help.addEventListener('click', function (e) { if (e.target === help) help.hidden = true; });
+
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; btn.hidden = false; });
+    window.addEventListener('appinstalled', function () { deferred = null; btn.hidden = true; });
+    if (isMobile) btn.hidden = false;               // phones: always offer it (iPhone has no install event)
+
+    btn.addEventListener('click', function () {
+      if (deferred) {
+        deferred.prompt();
+        deferred.userChoice.then(function () { deferred = null; btn.hidden = true; });
+      } else {
+        showHelp();
+      }
     });
   })();
 </script>
