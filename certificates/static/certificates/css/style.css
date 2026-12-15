@@ -1062,3 +1062,22 @@ body::before { transform: translateZ(0); }
 .help-doc details[open] summary { margin-bottom: 8px; }
 .help-doc p, .help-doc li { color: var(--text-mid); }
 .help-doc code { background: var(--ink-700); padding: 1px 6px; border-radius: 5px; }
+
+/* certificate designs: choice, tabs */
+.design-mode { border: 0; padding: 0; margin: 0 0 18px; }
+.dm-opt { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin: 8px 0; background: var(--ink-700); border: 1px solid var(--ink-border); border-radius: 12px; cursor: pointer; }
+.dm-opt:has(input:checked) { border-color: var(--accent-soft); background: var(--accent-wash); }
+.dm-opt input { margin-top: 4px; }
+.dm-opt span { display: flex; flex-direction: column; gap: 2px; }
+.dm-opt small { color: var(--text-mid); font-size: .85rem; }
+.tier-designs { margin: 0 0 18px; padding: 14px; border: 1px dashed var(--ink-border); border-radius: 12px; }
+.tier-designs[hidden] { display: none; }
+.dm-check { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; cursor: pointer; }
+.design-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.design-tabs button { border: 1px solid var(--ink-border); background: transparent; color: inherit; border-radius: 999px; padding: 6px 14px; font-size: .85rem; cursor: pointer; }
+.design-tabs button.active { background: var(--accent); color: #fff; border-color: transparent; }
+.tier-select { background: var(--ink-700); color: inherit; border: 1px solid var(--ink-border); border-radius: 8px; padding: 5px 8px; font-size: .85rem; max-width: 150px; }
+.tier-select.saved { border-color: var(--ok); }
+.tier-counts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.tier-counts span { padding: 4px 12px; border-radius: 999px; background: var(--ink-700); border: 1px solid var(--ink-border); font-size: .85rem; }
+.tier-counts b { color: var(--accent-soft); }

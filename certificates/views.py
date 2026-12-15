@@ -13,13 +13,14 @@ from django.http import Http404, HttpResponse, JsonResponse
 from .sheet_import import SheetError, file_from_sheet_url
 from PIL import Image
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.template.loader import render_to_string
 from django.views.defaults import server_error as _default_server_error
 from django.views.decorators.http import require_POST
 from django.utils import timezone
 
 from .forms import EventCreateForm
-from .models import DeletedEntry, Event, Student, UpdateCampaign
+from .models import TIER_CHOICES, TIER_LABELS, DeletedEntry, Event, EventDesign, Student, UpdateCampaign
 from .fonts import FONT_FILES, font_catalog
 from .security import throttle
 from .guest import BLOCK_MESSAGE, GUEST_MAX_ITEMS, guest_block_json, is_guest
@@ -241,6 +242,47 @@ CHUNK_THRESHOLD = 100   # above this many waiting people, recommend sending in r
 CHUNK_SIZE = 50          # how many per round
 
 
+MAX_DESIGN_BYTES = 8 * 1024 * 1024
+
+
+def _read_design_upload(upload):
+    """Check an uploaded certificate design. Returns (bytes, mime) or raises ValueError with a friendly message."""
+    if upload.size > MAX_DESIGN_BYTES:
+        raise ValueError("That design image is too big. Please keep it under 8 MB.")
+    try:
+        probe = Image.open(upload)
+        if probe.size[0] * probe.size[1] > 30_000_000:
+            raise ValueError("That design image has too many pixels. Please use one under about 5000 x 6000.")
+        fmt = probe.format
+        probe.verify()
+    except ValueError:
+        raise
+    except Exception:  # noqa: BLE001
+        raise ValueError("That file isn't a valid image. Please upload a PNG or JPG.")
+    upload.seek(0)
+    return upload.read(), Image.MIME.get(fmt, "image/png")
+
+
+def _layout_from(get):
+    """Name layout values from a form (get = a function key -> value), cleaned so bad input can't break a certificate."""
+    def num(key, default, low, high, cast=float):
+        try:
+            return min(max(cast(get(key)), low), high)
+        except (TypeError, ValueError):
+            return default
+    picked = get("font_choice") or "serif"
+    color = get("font_color") or "#1B2A4A"
+    align = get("text_align") or "center"
+    return {
+        "name_x_percent": num("name_x_percent", 50.0, 0.0, 100.0),
+        "name_y_percent": num("name_y_percent", 50.0, 0.0, 100.0),
+        "font_size": int(num("font_size", 48, 8, 600, int)),
+        "font_choice": picked if picked in FONT_FILES or picked in ("serif", "sans", "script") else "serif",
+        "font_color": color if re.fullmatch(r"#[0-9a-fA-F]{6}", color) else "#1B2A4A",
+        "text_align": align if align in ("left", "center", "right") else "center",
+    }
+
+
 @login_required
 @throttle("create", 30, 3600, kind="page", methods=("POST",))
 def create_event(request):
@@ -281,10 +323,29 @@ def create_event(request):
                 if not rows:
                     messages.error(request, "No email found in that file. Please upload an Excel, CSV or PDF list with Name and Email columns.")
                     return redirect("create_event")
+            place_designs = {}
+            if request.POST.get("design_mode") == "tiers":
+                try:
+                    for t in (1, 2, 3):
+                        up_design = request.FILES.get("design_%d" % t)
+                        if up_design:
+                            place_designs[t] = _read_design_upload(up_design)
+                except ValueError as exc:
+                    messages.error(request, "%s Choose your designs again." % exc)
+                    return redirect("create_event")
+                if request.POST.get("reuse_first") and 1 in place_designs:
+                    for t in (2, 3):
+                        place_designs.setdefault(t, place_designs[1])
+                if not place_designs:
+                    messages.error(request, "Add at least the 1st place design, or choose \"Same certificate for everyone\". Choose your files again.")
+                    return redirect("create_event")
             event = form.save(commit=False)
             event.owner = request.user
             event.is_quick_send = is_quick_send
+            event.multi_design = bool(place_designs)
             event.save()
+            for t, (blob, mime) in place_designs.items():
+                EventDesign.objects.create(event=event, tier=t, template_data=blob, template_type=mime)
             try:
                 store_template_copy(event)
             except Exception:  # noqa: BLE001 - the design is re-read from disk on first use
@@ -307,7 +368,7 @@ def create_event(request):
                         (dupes if name else bad).append(shown)
                         continue
                     seen.add(key)
-                    good.append(Student(event=event, name=name, email=email))
+                    good.append(Student(event=event, name=name, email=email, tier=(r.get("tier") or 0) if place_designs else 0))
                 if not good:
                     event.delete()
                     messages.error(request, "No valid student rows found in that Excel sheet.")
@@ -319,7 +380,7 @@ def create_event(request):
                     "bad": bad[:50], "bad_n": len(bad),
                     "dupes": dupes[:50], "dupe_n": len(dupes),
                 }
-                messages.success(request, f"Imported {len(good)} students. Now position the name on your certificate.")
+                messages.success(request, f"Imported {len(good)} students. Now position the name on your certificate" + (" designs." if place_designs else "."))
             else:
                 ensure_check_copy_student(event, request.user)
                 messages.success(request, "Event created! Now position the name on your certificate.")
@@ -328,6 +389,38 @@ def create_event(request):
     else:
         form = EventCreateForm()
     return render(request, "certificates/create_event.html", {"form": form})
+
+
+def _save_place_designs(request, event):
+    """Save the 1st/2nd/3rd place layouts (and any new or replaced design images) from the layout page."""
+    import json
+
+    try:
+        layouts = json.loads(request.POST.get("designs_json") or "{}")
+        if not isinstance(layouts, dict):
+            layouts = {}
+    except ValueError:
+        layouts = {}
+    existing = {d.tier: d for d in event.designs.all()}
+    for t in (1, 2, 3):
+        upload = request.FILES.get("design_file_%d" % t)
+        design = existing.get(t)
+        if upload:
+            blob, mime = _read_design_upload(upload)
+            if design is None:
+                design = EventDesign(event=event, tier=t)
+                existing[t] = design
+            design.template_data, design.template_type = blob, mime
+        if design is None:
+            continue
+        values = layouts.get(str(t))
+        if isinstance(values, dict):
+            for field, value in _layout_from(lambda k: values.get(k)).items():
+                setattr(design, field, value)
+        design.save()
+    if existing and not event.multi_design:
+        event.multi_design = True
+        event.save(update_fields=["multi_design"])
 
 
 @login_required
@@ -354,16 +447,15 @@ def position_certificate(request, event_id):
             event.template_image = new_design
             event.save()
             store_template_copy(event)
-        event.name_x_percent = float(request.POST.get("name_x_percent", 50))
-        event.name_y_percent = float(request.POST.get("name_y_percent", 50))
-        event.font_size = int(request.POST.get("font_size", 48))
-        picked = request.POST.get("font_choice", "serif")
-        event.font_choice = picked if picked in FONT_FILES or picked in ("serif", "sans", "script") else "serif"
-        picked_color = request.POST.get("font_color", "#1B2A4A")
-        event.font_color = picked_color if re.fullmatch(r"#[0-9a-fA-F]{6}", picked_color) else "#1B2A4A"
-        event.text_align = request.POST.get("text_align", "center")
+        for field, value in _layout_from(request.POST.get).items():
+            setattr(event, field, value)
         event.is_configured = True
         event.save()
+        try:
+            _save_place_designs(request, event)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+            return redirect("position_certificate", event_id=event.id)
         messages.success(request, "Certificate layout saved.")
         return redirect("student_list", event_id=event.id)
 
@@ -374,10 +466,20 @@ def position_certificate(request, event_id):
         template_missing = False
     except ValueError:
         template_missing = True
+    tabs = []
+    if event.multi_design:
+        def _tab(tier, label, d, url):
+            return {"tier": tier, "label": label, "url": url, "name_x_percent": d.name_x_percent, "name_y_percent": d.name_y_percent,
+                    "font_size": d.font_size, "font_choice": d.font_choice, "font_color": d.font_color, "text_align": d.text_align}
+        base_url = reverse("event_template_image", args=[event.id])
+        tabs.append(_tab(0, "Participants", event, base_url))
+        for d in event.designs.all():
+            tabs.append(_tab(d.tier, TIER_LABELS.get(d.tier, "Place"), d, base_url + "?tier=%d" % d.tier))
     return render(
         request,
         "certificates/position_certificate.html",
-        {"event": event, "longest_names": longest, "template_missing": template_missing, "fonts": font_catalog()},
+        {"event": event, "longest_names": longest, "template_missing": template_missing, "fonts": font_catalog(),
+         "design_tabs": tabs, "tier_slots": [(t, TIER_LABELS[t]) for t in (1, 2, 3)]},
     )
 
 
@@ -423,6 +525,9 @@ def student_list(request, event_id):
             "cron_ready": bool(os.environ.get("CRON_SECRET")),
             "last_sent_min": last_sent_min,
             "extra_count": sum(1 for s in students if s.send_extra) if event.extra_name else 0,
+            "show_tiers": event.multi_design,
+            "tier_choices": TIER_CHOICES,
+            "tier_counts": [{"label": TIER_LABELS[t], "n": sum(1 for s in students if s.tier == t)} for t in (1, 2, 3, 0)] if event.multi_design else [],
             "total_n": len(students),
             "sent_n": sent_n,
             "report": report,
@@ -495,7 +600,12 @@ def add_quick_send_student(request, event_id):
         return redirect("student_list", event_id=event.id)
 
     # Create the student
-    Student.objects.create(event=event, name=name, email=email)
+    try:
+        tier = int(request.POST.get("tier") or 0)
+    except ValueError:
+        tier = 0
+    tier = tier if (event.multi_design and tier in (1, 2, 3)) else 0
+    Student.objects.create(event=event, name=name, email=email, tier=tier)
     messages.success(request, f"Added {name}. Click 'Send' to generate and send their certificate.")
     return redirect("student_list", event_id=event.id)
 
@@ -719,14 +829,36 @@ def student_toggle_extra(request, event_id, student_id):
 
 
 @login_required
+@require_POST
+def student_set_tier(request, event_id, student_id):
+    """Change one person's place (participant, 1st, 2nd, 3rd) from the list."""
+    event = get_object_or_404(Event, id=event_id, owner=request.user)
+    student = get_object_or_404(Student, id=student_id, event=event)
+    try:
+        tier = int(request.POST.get("value", "0"))
+    except ValueError:
+        tier = -1
+    if tier not in (0, 1, 2, 3) or not event.multi_design:
+        return JsonResponse({"ok": False, "error": "That place isn't available for this event."}, status=400)
+    if student.status == "sent":
+        return JsonResponse({"ok": False, "error": "Their certificate was already sent."}, status=400)
+    student.tier = tier
+    student.save(update_fields=["tier"])
+    return JsonResponse({"ok": True, "tier": tier, "label": TIER_LABELS[tier], "has_design": tier == 0 or event.designs.filter(tier=tier).exists()})
+
+
+@login_required
 def event_template_image(request, event_id):
     """The design image, served from the database (works after redeploys)."""
     event = get_object_or_404(Event, id=event_id, owner=request.user)
+    source = event
+    if request.GET.get("tier") in ("1", "2", "3"):
+        source = get_object_or_404(EventDesign, event=event, tier=int(request.GET["tier"]))
     try:
-        data = get_template_bytes(event)
+        data = get_template_bytes(source)
     except ValueError:
         raise Http404("design image missing")
-    response = HttpResponse(data, content_type=event.template_type or "image/png")
+    response = HttpResponse(data, content_type=source.template_type or "image/png")
     response["Cache-Control"] = "private, max-age=3600"
     return response
 
@@ -738,7 +870,7 @@ def student_certificate_pdf(request, event_id, student_id):
     event = get_object_or_404(Event, id=event_id, owner=request.user)
     student = get_object_or_404(Student, id=student_id, event=event)
     try:
-        pdf = render_certificate_pdf_bytes(event, student.name)
+        pdf = render_certificate_pdf_bytes(event, student.name, student.tier)
     except ValueError as exc:
         messages.error(request, str(exc))
         return redirect("position_certificate", event_id=event.id)

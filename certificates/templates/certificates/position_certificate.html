@@ -20,7 +20,13 @@
   <div class="position-layout">
 
     <div class="canvas-wrap">
-      <div class="canvas-hint">Click anywhere on the certificate to set where student names will appear.</div>
+      {% if design_tabs %}
+      <div class="design-tabs" id="design-tabs" role="tablist" aria-label="Certificate designs">
+        {% for t in design_tabs %}<button type="button" role="tab" data-tier="{{ t.tier }}" class="{% if forloop.first %}active{% endif %}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">{{ t.label }}</button>{% endfor %}
+      </div>
+      {{ design_tabs|json_script:"design-data" }}
+      {% endif %}
+      <div class="canvas-hint">Click anywhere on the certificate to set where student names will appear.{% if design_tabs %} Each design has its own name position, font and colour: switch tabs above.{% endif %}</div>
       <div id="template-stage">
         <img src="{% url 'event_template_image' event.id %}" id="template-img" alt="Certificate template">
         <div id="name-marker">Ashay Deshpande</div>
@@ -105,8 +111,14 @@
 
       <details class="design-swap"{% if template_missing %} open{% endif %}>
         <summary>{% if template_missing %}Upload the design again{% else %}Replace design image (optional){% endif %}</summary>
+        {% if event.multi_design %}<label for="template_image">Participants design</label>{% endif %}
         <input type="file" id="template_image" name="template_image" accept="image/png,image/jpeg">
+        {% if event.multi_design %}{% for t, label in tier_slots %}
+        <label for="design_file_{{ t }}">{{ label }} design</label>
+        <input type="file" id="design_file_{{ t }}" name="design_file_{{ t }}" accept="image/png,image/jpeg">
+        {% endfor %}<p class="muted" style="font-size:.8rem;margin:6px 0 0;">New designs show here after you press Save layout.</p>{% endif %}
       </details>
+      <input type="hidden" name="designs_json" id="designs_json" value="">
 
       <input type="hidden" name="name_x_percent" id="name_x_percent" value="{{ event.name_x_percent }}">
       <input type="hidden" name="name_y_percent" id="name_y_percent" value="{{ event.name_y_percent }}">
@@ -307,6 +319,10 @@ window.addEventListener('resize', updateMarkerFontSize);
   const start = items.filter(function (li) { return li.dataset.key === saved; })[0] || items[0];
   choose(start, true);
   filter();
+  window.positionSetFont = function (key) {
+    const li = items.filter(function (x) { return x.dataset.key === key; })[0] || items[0];
+    choose(li, false);
+  };
 })();
 
 (function () {
@@ -337,6 +353,7 @@ window.addEventListener('resize', updateMarkerFontSize);
   });
   hexBox.addEventListener('blur', function () { this.value = colorHidden.value; });
   setColor(/^#[0-9a-fA-F]{6}$/.test(colorHidden.value) ? colorHidden.value : '#1B2A4A');
+  window.positionSetColor = setColor;
 })();
 
 document.querySelectorAll('#align-toggle button').forEach(function (btn) {
@@ -349,6 +366,59 @@ document.querySelectorAll('#align-toggle button').forEach(function (btn) {
     updateMarkerFontSize();
   });
 });
+(function () {
+  // Place tabs (1st / 2nd / 3rd / participants): every design keeps its own name position, font and colour.
+  const dataEl = document.getElementById('design-data');
+  const tabBar = document.getElementById('design-tabs');
+  if (!dataEl || !tabBar) return;
+  const tabs = JSON.parse(dataEl.textContent);
+  const state = {}, urls = {};
+  tabs.forEach(function (t) {
+    state[t.tier] = { name_x_percent: t.name_x_percent, name_y_percent: t.name_y_percent, font_size: t.font_size,
+                      font_choice: t.font_choice, font_color: t.font_color, text_align: t.text_align };
+    urls[t.tier] = t.url;
+  });
+  let current = tabs[0].tier;
+
+  function readCurrent() {
+    state[current] = { name_x_percent: parseFloat(xField.value) || 50, name_y_percent: parseFloat(yField.value) || 50,
+                       font_size: parseInt(fontSizeSlider.value, 10) || 48, font_choice: fontChoice.value,
+                       font_color: colorHidden.value, text_align: alignHidden.value };
+  }
+  function load(tier) {
+    const v = state[tier];
+    fontSizeSlider.value = v.font_size; fontSizeHidden.value = v.font_size;
+    if (window.positionSetFont) window.positionSetFont(v.font_choice);
+    if (window.positionSetColor) window.positionSetColor(v.font_color);
+    const ab = document.querySelector('#align-toggle button[data-align="' + v.text_align + '"]');
+    if (ab) ab.click();
+    placeMarker(v.name_x_percent, v.name_y_percent);
+    templateImg.src = urls[tier];
+    updateMarkerFontSize();
+  }
+  templateImg.addEventListener('load', updateMarkerFontSize);
+  tabBar.addEventListener('click', function (e) {
+    const b = e.target.closest('button[data-tier]');
+    if (!b) return;
+    const tier = parseInt(b.dataset.tier, 10);
+    if (tier === current) return;
+    readCurrent();
+    current = tier;
+    tabBar.querySelectorAll('button').forEach(function (x) { x.classList.toggle('active', x === b); x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+    load(tier);
+  });
+  document.getElementById('position-form').addEventListener('submit', function () {
+    readCurrent();
+    // the normal fields always carry the participants' layout; the places travel in designs_json
+    const base = state[0];
+    xField.value = base.name_x_percent; yField.value = base.name_y_percent;
+    fontSizeHidden.value = base.font_size; fontChoice.value = base.font_choice;
+    colorHidden.value = base.font_color; alignHidden.value = base.text_align;
+    const out = {};
+    Object.keys(state).forEach(function (k) { if (k !== '0') out[k] = state[k]; });
+    document.getElementById('designs_json').value = JSON.stringify(out);
+  });
+})();
 </script>
 
 {% endblock %}

@@ -44,6 +44,8 @@ class Event(models.Model):
         max_length=10, default="center", choices=[("left", "Left"), ("center", "Center"), ("right", "Right")]
     )
 
+    # False: one certificate design for everyone. True: 1st / 2nd / 3rd place (see EventDesign) can have their own.
+    multi_design = models.BooleanField(default=False)
     is_configured = models.BooleanField(default=False)
     is_quick_send = models.BooleanField(default=False, help_text="True if this event uses quick-send mode (add one person at a time)")
 
@@ -57,6 +59,10 @@ class Event(models.Model):
     @property
     def sent_count(self):
         return self.students.filter(status="sent").count()
+
+
+TIER_LABELS = {0: "Participant", 1: "1st place", 2: "2nd place", 3: "3rd place"}
+TIER_CHOICES = [(k, v) for k, v in TIER_LABELS.items()]
 
 
 class Student(models.Model):
@@ -76,14 +82,42 @@ class Student(models.Model):
     certificate_file = models.FileField(upload_to="certificates/", blank=True, null=True)
     error_message = models.CharField(max_length=300, blank=True)
     send_extra = models.BooleanField(default=False, help_text="Also attach the event's extra file to this person's email.")
+    tier = models.PositiveSmallIntegerField(default=0, choices=TIER_CHOICES, help_text="0 = participant, 1/2/3 = place.")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["name"]
         indexes = [models.Index(fields=["event", "status"], name="cert_stud_event_status_idx")]
 
+    @property
+    def tier_label(self):
+        return TIER_LABELS.get(self.tier, "Participant")
+
     def __str__(self):
         return f"{self.name} <{self.email}>"
+
+
+class EventDesign(models.Model):
+    """A separate certificate design (and name layout) for 1st, 2nd or 3rd place.
+    People of tier 0, or of a place with no design here, use the event's own design."""
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="designs")
+    tier = models.PositiveSmallIntegerField(choices=TIER_CHOICES)
+    template_data = models.BinaryField()
+    template_type = models.CharField(max_length=60, blank=True, default="")
+    name_x_percent = models.FloatField(default=50.0)
+    name_y_percent = models.FloatField(default=50.0)
+    font_size = models.PositiveIntegerField(default=48)
+    font_choice = models.CharField(max_length=40, default="serif")
+    font_color = models.CharField(max_length=7, default="#1B2A4A")
+    text_align = models.CharField(max_length=10, default="center")
+
+    class Meta:
+        unique_together = [("event", "tier")]
+        ordering = ["tier"]
+
+    def __str__(self):
+        return f"{self.event_id} / {TIER_LABELS.get(self.tier, self.tier)}"
 
 
 class UpdateCampaign(models.Model):

@@ -134,6 +134,27 @@ def parse_pdf(pdf_field):
     return all_students
 
 
+_TIER_HEADERS = ("position", "rank", "prize", "award", "winner", "standing", "result", "placing")
+_TIER_FIRST = re.compile(r"^(1|1st|first|winner|champion|gold)\b", re.I)
+_TIER_SECOND = re.compile(r"^(2|2nd|second|runner|silver)\b", re.I)
+_TIER_THIRD = re.compile(r"^(3|3rd|third|bronze)\b", re.I)
+
+
+def tier_from_text(value):
+    """1, 2 or 3 for a first/second/third-place cell; 0 (participant) for anything else."""
+    text = re.sub(r"[^a-z0-9 ]+", " ", str(value or "").strip().lower()).strip()
+    text = re.sub(r"\b(place|prize|position|rank)\b", "", text).strip()
+    if not text:
+        return 0
+    if _TIER_THIRD.match(text) or "second runner" in text or "2nd runner" in text:
+        return 3
+    if _TIER_SECOND.match(text) or "first runner" in text or "1st runner" in text:
+        return 2
+    if _TIER_FIRST.match(text):
+        return 1
+    return 0
+
+
 def parse_excel(excel_field):
     """Read an uploaded participant list and return a list of {'name', 'email'} dicts.
 
@@ -178,6 +199,8 @@ def parse_excel(excel_field):
             "Please make sure the first row has headers like 'Name' and 'Email'."
         )
 
+    tier_idx = next((i for i, h in enumerate(header) if any(k in h for k in _TIER_HEADERS) or h == "place"), None)
+
     students = []
     for row in rows[1:]:
         if row is None or all((c is None or str(c).strip() == "") for c in row):
@@ -188,7 +211,8 @@ def parse_excel(excel_field):
         email = row[email_idx]
         if not name or not email:
             continue
-        students.append({"name": str(name).strip(), "email": str(email).strip()})
+        tier = tier_from_text(row[tier_idx]) if tier_idx is not None and tier_idx < len(row) else 0
+        students.append({"name": str(name).strip(), "email": str(email).strip(), "tier": tier})
     return students
 
 
@@ -303,6 +327,8 @@ def get_template_bytes(event):
     from the file on disk, which is then copied into the database."""
     if event.template_data:
         return bytes(event.template_data)
+    if not hasattr(event, "template_image"):        # a place-specific design lives only in the database
+        raise ValueError("That certificate design is missing. Upload it again on the layout page.")
     try:
         store_template_copy(event)
         return bytes(event.template_data)
@@ -313,23 +339,41 @@ def get_template_bytes(event):
         )
 
 
-_BASE_CACHE = {"key": None, "img": None}
+_BASE_CACHE = {}          # a few decoded designs, so 1st/2nd/3rd/participant mails don't keep re-decoding
+_BASE_CACHE_MAX = 4
 
 
 def _decoded_template(event):
     """The design image, decoded once and reused for every certificate of a batch
     (decoding a big PNG for each of 400 mails is what made sending slow)."""
     data = get_template_bytes(event)
-    key = (event.id, len(data), data[:48], data[-48:])
-    if _BASE_CACHE["key"] != key:
-        _BASE_CACHE["img"] = Image.open(BytesIO(data)).convert("RGB")
-        _BASE_CACHE["key"] = key
-    return _BASE_CACHE["img"].copy()
+    key = (type(event).__name__, event.id, len(data), data[:48], data[-48:])
+    img = _BASE_CACHE.get(key)
+    if img is None:
+        if len(_BASE_CACHE) >= _BASE_CACHE_MAX:
+            _BASE_CACHE.clear()
+        img = Image.open(BytesIO(data)).convert("RGB")
+        _BASE_CACHE[key] = img
+    return img.copy()
 
 
-def render_certificate_image(event, student_name):
+def design_for(event, tier=0):
+    """The design (the event itself, or a place-specific EventDesign) used for someone of this tier."""
+    if tier and getattr(event, "multi_design", False):
+        designs = getattr(event, "_designs_by_tier", None)
+        if designs is None:
+            designs = {d.tier: d for d in event.designs.all()}
+            event._designs_by_tier = designs
+        found = designs.get(tier)
+        if found is not None:
+            return found
+    return event
+
+
+def render_certificate_image(event, student_name, tier=0):
     """Return a PIL Image with the student's name drawn onto the event template.
     Long names shrink so they stay inside the certificate."""
+    event = design_for(event, tier)
     base = _decoded_template(event)
 
     draw = ImageDraw.Draw(base)
@@ -347,9 +391,9 @@ def render_certificate_image(event, student_name):
     return base
 
 
-def render_certificate_pdf_bytes(event, student_name):
+def render_certificate_pdf_bytes(event, student_name, tier=0):
     """The certificate as PDF bytes, made on the spot (nothing stored on disk)."""
-    img = render_certificate_image(event, student_name)
+    img = render_certificate_image(event, student_name, tier)
     buffer = BytesIO()
     img.save(buffer, format="PDF")
     return buffer.getvalue()
@@ -482,7 +526,7 @@ def send_certificate_email(event, student, sender=None, service=None):
     attachment_name = _safe_filename(student.name) + "_certificate.pdf"
 
     try:
-        attachment_bytes = render_certificate_pdf_bytes(event, student.name)
+        attachment_bytes = render_certificate_pdf_bytes(event, student.name, getattr(student, "tier", 0))
         extras = extras_for(event, student)
         gmail_service = service if service is not None else _get_gmail_service(sender)
         if gmail_service is not None:

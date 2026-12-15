@@ -21,11 +21,39 @@
   <label for="id_organizer">Organizer <span class="muted">(optional)</span></label>
   {{ form.organizer }}
 
-  <label for="id_template_image">Certificate template</label>
+  <fieldset class="design-mode">
+    <legend class="field-legend">Who gets which certificate?</legend>
+    <label class="dm-opt">
+      <input type="radio" name="design_mode" value="same" checked>
+      <span><b>Same certificate for everyone</b><small>One design. Every person's name goes on it.</small></span>
+    </label>
+    <label class="dm-opt">
+      <input type="radio" name="design_mode" value="tiers">
+      <span><b>Different certificates for 1st, 2nd and 3rd place</b><small>Winners get their own designs. Everyone else gets the main design below.</small></span>
+    </label>
+  </fieldset>
+
+  <label for="id_template_image" id="main-design-label">Certificate template</label>
   <div class="file-drop">
     {{ form.template_image }}
     <div class="file-drop-label">Drop your certificate design here, or click to browse</div>
     <div class="file-drop-sub">PNG or JPG — the blank certificate, without any names on it</div>
+  </div>
+
+
+  <div id="tier-designs" class="tier-designs" hidden>
+    <p class="help-text" style="margin:0 0 10px;">The main design above is for <b>participants</b>. Add the winners' designs here. Leave a place empty to give it the participants' design.</p>
+    <label for="id_design_1">1st place certificate</label>
+    <div class="file-drop"><input type="file" id="id_design_1" name="design_1" accept="image/png,image/jpeg" data-no-basket>
+      <div class="file-drop-label">Drop the 1st place design, or click to browse</div></div>
+    <label for="id_design_2">2nd place certificate <span class="muted">(runner-up)</span></label>
+    <div class="file-drop"><input type="file" id="id_design_2" name="design_2" accept="image/png,image/jpeg" data-no-basket>
+      <div class="file-drop-label">Drop the 2nd place design, or click to browse</div></div>
+    <label for="id_design_3">3rd place certificate</label>
+    <div class="file-drop"><input type="file" id="id_design_3" name="design_3" accept="image/png,image/jpeg" data-no-basket>
+      <div class="file-drop-label">Drop the 3rd place design, or click to browse</div></div>
+    <label class="dm-check"><input type="checkbox" name="reuse_first" value="1"> <span>Use the 1st place design for 2nd and 3rd place too (leave those two empty)</span></label>
+    <div class="help-text">Next, add a <b>Position</b> column to your list: <b>1</b>, <b>2</b>, <b>3</b> (or 1st, 2nd, 3rd, winner, runner-up), and leave it empty for participants. You can also change anyone's place later in the list.</div>
   </div>
 
   <fieldset>
@@ -82,6 +110,19 @@ document.querySelectorAll('.file-drop input[type=file]').forEach(function (input
   });
 });
 
+(function () {
+  const radios = document.querySelectorAll('input[name="design_mode"]');
+  const box = document.getElementById('tier-designs');
+  const label = document.getElementById('main-design-label');
+  if (!radios.length || !box) return;
+  function sync() {
+    const tiers = document.querySelector('input[name="design_mode"]:checked').value === 'tiers';
+    box.hidden = !tiers;
+    label.textContent = tiers ? 'Participants certificate (everyone who is not 1st, 2nd or 3rd)' : 'Certificate template';
+  }
+  radios.forEach(function (r) { r.addEventListener('change', sync); });
+  sync();
+})();
 (function () {
   // basket game: only on the participant list, never on the certificate template
   const tpl = document.getElementById('id_template_image');
