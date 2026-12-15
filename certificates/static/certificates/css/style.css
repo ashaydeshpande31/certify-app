@@ -1147,3 +1147,15 @@ a, button, summary, label, select, input[type="checkbox"], input[type="radio"], 
   .mark3d { transform: none !important; animation: none !important; }
 }
 img, svg, video { max-width: 100%; }
+
+/* compact "how it works": small rows, number beside the text */
+.steps { gap: 10px; margin: 0 0 22px; }
+.step { display: grid; grid-template-columns: 26px 1fr; column-gap: 10px; align-items: start; padding: 11px 13px; border-radius: 12px; }
+.step-num { width: 26px; height: 26px; font-size: 0.78rem; margin: 1px 0 0; grid-row: 1 / span 2; }
+.step h3 { margin: 0 0 2px; font-size: 0.95rem; line-height: 1.25; }
+.step p { font-size: 0.8rem; line-height: 1.4; }
+.section-head:has(+ .steps) { margin-bottom: 10px; }
+@media (max-width: 720px) {
+  .steps { gap: 8px; margin-bottom: 18px; }
+  .step { padding: 10px 12px; }
+}
