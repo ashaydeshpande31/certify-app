@@ -1116,6 +1116,9 @@ html, body { max-width: 100%; overflow-x: clip; }
 @view-transition { navigation: auto; }
 .topbar { view-transition-name: certify-topbar; }
 .topnav { view-transition-name: certify-nav; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .12s; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 ::view-transition-group(certify-topbar), ::view-transition-group(certify-nav) { animation-duration: 0s; }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+
+/* keep the page in the same place on short and long pages (a scrollbar appearing used to push everything sideways) */
+html { scrollbar-gutter: stable; }
