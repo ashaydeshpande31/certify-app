@@ -178,9 +178,19 @@
   {% endif %}
 </section>
 
-{% if tier_counts %}
-<div class="tier-counts" aria-label="People by place">{% for c in tier_counts %}<span>{{ c.label }}: <b>{{ c.n }}</b></span>{% endfor %}</div>
-{% endif %}
+<div class="list-tools">
+  <input type="search" id="student-search" placeholder="Search name or email" aria-label="Search people" autocomplete="off">
+  {% if show_tiers %}
+  <div class="tier-chips" id="tier-chips" role="group" aria-label="Filter by place">
+    <button type="button" class="chip active" data-f="all">All <b data-n="all">0</b></button>
+    <button type="button" class="chip" data-f="1">1st <b data-n="1">0</b></button>
+    <button type="button" class="chip" data-f="2">2nd <b data-n="2">0</b></button>
+    <button type="button" class="chip" data-f="3">3rd <b data-n="3">0</b></button>
+    <button type="button" class="chip" data-f="0">Participants <b data-n="0">0</b></button>
+  </div>
+  {% endif %}
+  <span class="muted" id="search-count" aria-live="polite"></span>
+</div>
 <div class="table-card">
   <table class="tbl-students">
     <thead>
@@ -188,7 +198,7 @@
         <th scope="col">#</th>
         <th scope="col">Student</th>
         <th scope="col">Email</th>
-        {% if show_tiers %}<th scope="col">Position</th>{% endif %}
+        {% if show_tiers %}<th scope="col" class="col-tier">Position</th>{% endif %}
         <th scope="col">Status</th>
         <th scope="col">Certificate</th>
         {% if event.extra_name %}<th scope="col">Extra file</th>{% endif %}
@@ -197,18 +207,18 @@
     </thead>
     <tbody>
       {% for student in students %}
-      <tr id="view-row-{{ student.id }}">
+      <tr id="view-row-{{ student.id }}" class="srow" data-tier="{{ student.tier }}" data-q="{{ student.name|lower }} {{ student.email|lower }}">
         <td class="cell-sno muted">{{ forloop.counter }}</td>
         <td class="cell-name">{{ student.name }}</td>
         <td class="cell-email">{{ student.email }}</td>
         {% if show_tiers %}
-        <td>
+        <td class="cell-tier">
           <select class="tier-select" data-url="{% url 'student_set_tier' event.id student.id %}" aria-label="Place for {{ student.name }}" {% if student.status == "sent" %}disabled{% endif %}>
             {% for value, label in tier_choices %}<option value="{{ value }}" {% if student.tier == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
         </td>
         {% endif %}
-        <td>
+        <td class="cell-status">
           {% if student.status == "sent" %}
             <span class="seal-badge seal-sent"><span class="dot"></span> Sent</span>
           {% elif student.status == "generated" %}
@@ -219,15 +229,15 @@
             <span class="seal-badge seal-pending"><span class="dot"></span> Pending</span>
           {% endif %}
         </td>
-        <td>
+        <td class="cell-cert">
           <a href="{% url 'student_certificate_pdf' event.id student.id %}" target="_blank" rel="noopener" style="color:var(--gold-300);" aria-label="Preview certificate PDF for {{ student.name }}">Preview PDF</a>
         </td>
         {% if event.extra_name %}
-        <td>
+        <td class="cell-extra">
           <label class="extra-check"><input type="checkbox" class="extra-toggle" data-url="{% url 'student_toggle_extra' event.id student.id %}" {% if student.send_extra %}checked{% endif %} {% if student.status == "sent" %}disabled{% endif %} aria-label="Also send {{ event.extra_name }} to {{ student.name }}"> <span>Send extra file</span></label>
         </td>
         {% endif %}
-        <td style="text-align:right; white-space:nowrap;">
+        <td class="cell-actions">
           <button type="button" class="btn btn-sm btn-ghost" onclick="toggleEditRow({{ student.id }})">Edit</button>
           <form method="post" action="{% url 'delete_student' event.id student.id %}" style="display:inline;" onsubmit="return confirm('Remove {{ student.email|escapejs }} from this list?');">
             {% csrf_token %}
@@ -425,6 +435,73 @@ document.querySelectorAll('.extra-toggle').forEach(function (box) {
           .then(function (d) { if (auto && d.name) name.value = d.name; })
           .catch(function () {});
       }, 250);
+    });
+  });
+})();
+</script>
+<script>
+(function () {
+  const rows = Array.prototype.slice.call(document.querySelectorAll('tr.srow'));
+  const search = document.getElementById('student-search');
+  const chips = document.getElementById('tier-chips');
+  const count = document.getElementById('search-count');
+  let filter = 'all';
+  function refreshCounts() {
+    if (!chips) return;
+    const n = { all: rows.length, '0': 0, '1': 0, '2': 0, '3': 0 };
+    rows.forEach(function (r) { n[r.dataset.tier] = (n[r.dataset.tier] || 0) + 1; });
+    Object.keys(n).forEach(function (k) { const b = chips.querySelector('[data-n="' + k + '"]'); if (b) b.textContent = n[k]; });
+  }
+  function apply() {
+    const q = (search.value || '').trim().toLowerCase();
+    let shown = 0;
+    rows.forEach(function (r) {
+      const ok = (!q || r.dataset.q.indexOf(q) !== -1) && (filter === 'all' || r.dataset.tier === filter);
+      r.style.display = ok ? '' : 'none';
+      const e = document.getElementById('edit-row-' + r.id.replace('view-row-', ''));
+      if (e && !ok) e.style.display = 'none';
+      if (ok) shown++;
+    });
+    count.textContent = (q || filter !== 'all') ? shown + ' of ' + rows.length + ' shown' : '';
+  }
+  if (search) search.addEventListener('input', apply);
+  if (chips) chips.addEventListener('click', function (e) {
+    const b = e.target.closest('.chip'); if (!b) return;
+    filter = b.dataset.f;
+    chips.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('active', c === b); });
+    apply();
+  });
+  refreshCounts();
+
+  function toast(msg) {
+    let t = document.getElementById('tier-toast');
+    if (!t) { t = document.createElement('div'); t.id = 'tier-toast'; t.className = 'tier-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, 4200);
+  }
+  document.querySelectorAll('.tier-select[data-url]').forEach(function (sel) {
+    sel.dataset.prev = sel.value;
+    sel.addEventListener('change', function () {
+      const token = document.querySelector('input[name=csrfmiddlewaretoken]');
+      const fd = new FormData(); fd.append('value', sel.value);
+      sel.disabled = true;
+      fetch(sel.dataset.url, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': token ? token.value : '' }, body: fd })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error(res.d.error || 'failed');
+          sel.dataset.prev = sel.value;
+          const row = sel.closest('tr'); if (row) row.dataset.tier = sel.value;
+          (res.d.demoted || []).forEach(function (p) {
+            const other = document.querySelector('#view-row-' + p.id + ' .tier-select');
+            if (other) { other.value = '0'; other.dataset.prev = '0'; other.closest('tr').dataset.tier = '0'; }
+            toast(p.name + ' is back to Participant, because ' + res.d.label + ' now belongs to someone else.');
+          });
+          sel.classList.add('saved'); setTimeout(function () { sel.classList.remove('saved'); }, 1200);
+          refreshCounts(); apply();
+          if (res.d.has_design === false) toast('There is no separate design for ' + res.d.label + ' yet, so this person gets the participants design.');
+        })
+        .catch(function (err) { sel.value = sel.dataset.prev; toast(err.message && err.message !== 'failed' ? err.message : 'Could not save that. Try again.'); })
+        .finally(function () { sel.disabled = false; });
     });
   });
 })();

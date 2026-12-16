@@ -355,7 +355,7 @@ def create_event(request):
             
             # Only parse and import students if NOT in quick-send mode
             if not is_quick_send:
-                good, bad, dupes, seen = [], [], [], set()
+                good, bad, dupes, seen, used_tiers = [], [], [], set(), set()
                 for r in rows:
                     name = tidy_name(r["name"])
                     email = r["email"].strip()
@@ -370,7 +370,12 @@ def create_event(request):
                         (dupes if name else bad).append(shown)
                         continue
                     seen.add(key)
-                    good.append(Student(event=event, name=name, email=email, tier=(r.get("tier") or 0) if place_designs else 0))
+                    tier = (r.get("tier") or 0) if place_designs else 0
+                    if tier in used_tiers:
+                        tier = 0                      # each place has one holder: the first one in the list keeps it
+                    elif tier:
+                        used_tiers.add(tier)
+                    good.append(Student(event=event, name=name, email=email, tier=tier))
                 if not good:
                     event.delete()
                     messages.error(request, "No valid student rows found in that Excel sheet.")
@@ -622,6 +627,10 @@ def add_quick_send_student(request, event_id):
     except ValueError:
         tier = 0
     tier = tier if (event.multi_design and tier in (1, 2, 3)) else 0
+    ok, error, _demoted = _take_place(event, None, tier)
+    if not ok:
+        messages.error(request, error)
+        return redirect("student_list", event_id=event.id)
     Student.objects.create(event=event, name=name, email=email, tier=tier)
     messages.success(request, f"Added {name}. Click 'Send' to generate and send their certificate.")
     return redirect("student_list", event_id=event.id)
@@ -882,6 +891,7 @@ def student_add_from_list(request, event_id):
 
     have = {e.lower() for e in event.students.values_list("email", flat=True)}
     removed = {e.lower() for e in event.deleted_entries.values_list("email", flat=True)}
+    used_tiers = set(event.students.filter(tier__gt=0).values_list("tier", flat=True))
     good, bad, already = [], [], []
     for r in rows:
         name = tidy_name(r["name"])
@@ -903,7 +913,12 @@ def student_add_from_list(request, event_id):
             already.append(shown + " (you removed this person earlier)")
             continue
         have.add(key)
-        good.append(Student(event=event, name=name, email=email, tier=(r.get("tier") or 0) if event.multi_design else 0))
+        tier = (r.get("tier") or 0) if event.multi_design else 0
+        if tier in used_tiers:
+            tier = 0
+        elif tier:
+            used_tiers.add(tier)
+        good.append(Student(event=event, name=name, email=email, tier=tier))
     if good:
         Student.objects.bulk_create(good)
     request.session[f"import_report_event_{event.id}"] = {
@@ -922,6 +937,22 @@ def student_add_from_list(request, event_id):
 def guess_name(request):
     """Live name suggestion for the add-person forms: ashay.deshpande@... -> Ashay Deshpande."""
     return JsonResponse({"name": guess_name_from_email(request.GET.get("email", "")[:254])})
+
+
+def _take_place(event, student, tier):
+    """Give `student` a place (1-3). Each place has one holder, so the previous holder goes back to Participant.
+    Returns (ok, error_text, demoted_list). Someone whose certificate was already sent is never moved."""
+    demoted = []
+    if tier in (1, 2, 3):
+        holders = list(event.students.filter(tier=tier).exclude(pk=getattr(student, "pk", None)))
+        for h in holders:
+            if h.status == "sent":
+                return False, f"{h.name} already received the {TIER_LABELS[tier]} certificate, so that place is taken.", []
+        for h in holders:
+            h.tier = 0
+            h.save(update_fields=["tier"])
+            demoted.append({"id": h.id, "name": h.name})
+    return True, "", demoted
 
 
 @login_required
@@ -976,9 +1007,12 @@ def student_set_tier(request, event_id, student_id):
         return JsonResponse({"ok": False, "error": "That place isn't available for this event."}, status=400)
     if student.status == "sent":
         return JsonResponse({"ok": False, "error": "Their certificate was already sent."}, status=400)
+    ok, error, demoted = _take_place(event, student, tier)
+    if not ok:
+        return JsonResponse({"ok": False, "error": error}, status=400)
     student.tier = tier
     student.save(update_fields=["tier"])
-    return JsonResponse({"ok": True, "tier": tier, "label": TIER_LABELS[tier], "has_design": tier == 0 or event.designs.filter(tier=tier).exists()})
+    return JsonResponse({"ok": True, "tier": tier, "label": TIER_LABELS[tier], "demoted": demoted, "has_design": tier == 0 or event.designs.filter(tier=tier).exists()})
 
 
 @login_required
