@@ -374,7 +374,10 @@ def create_event(request):
                     event.delete()
                     messages.error(request, "No valid student rows found in that Excel sheet.")
                     return redirect("create_event")
+                demoted = _one_per_place(good, ()) if place_designs else 0
                 Student.objects.bulk_create(good)
+                if demoted:
+                    messages.warning(request, f"{demoted} {'person' if demoted == 1 else 'people'} in the file shared a place with someone else, so they were added as Participant. Only one person can be 1st, 2nd or 3rd.")
                 ensure_check_copy_student(event, request.user)    # your own address joins the list (delete it there if you don't want it)
                 request.session[f"import_report_event_{event.id}"] = {
                     "loaded": len(good),
@@ -528,6 +531,7 @@ def student_list(request, event_id):
             "extra_count": sum(1 for s in students if s.send_extra) if event.extra_name else 0,
             "show_tiers": event.multi_design,
             "tier_choices": TIER_CHOICES,
+            "tier_owners": {str(t): {"id": o.id, "name": o.name} for t, o in _place_owners(event).items()} if event.multi_design else {},
             "tier_counts": [{"label": TIER_LABELS[t], "n": sum(1 for s in students if s.tier == t)} for t in (1, 2, 3, 0)] if event.multi_design else [],
             "total_n": len(students),
             "sent_n": sent_n,
@@ -608,6 +612,11 @@ def add_quick_send_student(request, event_id):
     except ValueError:
         tier = 0
     tier = tier if (event.multi_design and tier in (1, 2, 3)) else 0
+    if tier:
+        owner = _place_owners(event).get(tier)
+        if owner:
+            messages.error(request, _place_taken_text(tier, owner))
+            return redirect("student_list", event_id=event.id)
     Student.objects.create(event=event, name=name, email=email, tier=tier)
     messages.success(request, f"Added {name}. Click 'Send' to generate and send their certificate.")
     return redirect("student_list", event_id=event.id)
@@ -890,8 +899,11 @@ def student_add_from_list(request, event_id):
             continue
         have.add(key)
         good.append(Student(event=event, name=name, email=email, tier=(r.get("tier") or 0) if event.multi_design else 0))
+    demoted = _one_per_place(good, _place_owners(event).keys()) if event.multi_design else 0
     if good:
         Student.objects.bulk_create(good)
+    if demoted:
+        messages.warning(request, f"{demoted} {'person' if demoted == 1 else 'people'} in the file asked for a place that is already taken, so they were added as Participant. Only one person can be 1st, 2nd or 3rd.")
     request.session[f"import_report_event_{event.id}"] = {
         "loaded": len(good), "is_add": True,
         "bad": bad[:50], "bad_n": len(bad),
@@ -910,6 +922,36 @@ def guess_name(request):
     return JsonResponse({"name": guess_name_from_email(request.GET.get("email", "")[:254])})
 
 
+def _place_owners(event, exclude_id=None):
+    """Who already has each place: {1: Student, 2: Student, 3: Student}.
+    There is only one 1st, one 2nd and one 3rd place in an event. Everyone else is a Participant."""
+    qs = event.students.filter(tier__in=(1, 2, 3))
+    if exclude_id:
+        qs = qs.exclude(id=exclude_id)
+    owners = {}
+    for st in qs.order_by("id"):
+        owners.setdefault(st.tier, st)
+    return owners
+
+
+def _one_per_place(new_students, taken):
+    """For a list of people being added from a file: the first person keeps a place, anyone else
+    asking for the same place becomes a Participant. Returns how many were changed."""
+    taken, changed = set(taken), 0
+    for st in new_students:
+        if st.tier in (1, 2, 3):
+            if st.tier in taken:
+                st.tier = 0
+                changed += 1
+            else:
+                taken.add(st.tier)
+    return changed
+
+
+def _place_taken_text(tier, owner):
+    return f"{TIER_LABELS[tier]} already belongs to {owner.name}. Only one person can be {TIER_LABELS[tier]}. Choose another place, or change {owner.name}'s place first."
+
+
 @login_required
 @require_POST
 def student_set_tier(request, event_id, student_id):
@@ -924,6 +966,10 @@ def student_set_tier(request, event_id, student_id):
         return JsonResponse({"ok": False, "error": "That place isn't available for this event."}, status=400)
     if student.status == "sent":
         return JsonResponse({"ok": False, "error": "Their certificate was already sent."}, status=400)
+    if tier in (1, 2, 3):
+        owner = _place_owners(event, exclude_id=student.id).get(tier)
+        if owner:
+            return JsonResponse({"ok": False, "error": _place_taken_text(tier, owner)}, status=409)
     student.tier = tier
     student.save(update_fields=["tier"])
     return JsonResponse({"ok": True, "tier": tier, "label": TIER_LABELS[tier], "has_design": tier == 0 or event.designs.filter(tier=tier).exists()})
