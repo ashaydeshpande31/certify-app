@@ -111,6 +111,17 @@
 </form>
 
 {% if event.is_quick_send %}
+<details class="form-card paste-many" style="margin-bottom:16px;"{% if not students %} open{% endif %}>
+  <summary style="cursor:pointer;font-weight:600;">Paste many people at once</summary>
+  <form method="post" action="{% url 'add_pasted_students' event.id %}" style="margin-top:12px;">
+    {% csrf_token %}
+    <textarea name="pasted_people" rows="6" placeholder="* Ashay Deshpande — ashay@gmail.com&#10;* Kunal Bandhichod — kunal@gmail.com&#10;meena@gmail.com" style="width:100%;" required></textarea>
+    <p class="muted" style="margin:6px 0 10px;font-size:.85rem;">One person per line. Bullets and dashes are ignored, a missing name comes from the email, and anyone already on the list is skipped.</p>
+    <button type="submit" class="btn btn-primary btn-sm">Add all</button>
+  </form>
+</details>
+{% endif %}
+{% if event.is_quick_send %}
 <form method="post" action="{% url 'add_quick_send_student' event.id %}" class="form-card" style="margin-bottom:24px;">
   {% csrf_token %}
   <p class="form-label" style="margin:0 0 8px;font-weight:600;">Add a participant</p>
@@ -126,7 +137,7 @@
     {% if event.multi_design %}
     <div>
       <label for="quick-tier" style="display: block; font-size: 0.9rem; margin-bottom: 4px;">Place</label>
-      <select id="quick-tier" name="tier" class="tier-select" data-student-id="0">{% for value, label in tier_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+      <select id="quick-tier" name="tier" class="tier-select">{% for value, label in tier_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
     </div>
     {% endif %}
     <button type="submit" class="btn btn-primary btn-sm">Add participant</button>
@@ -192,7 +203,7 @@
         <td class="cell-email">{{ student.email }}</td>
         {% if show_tiers %}
         <td>
-          <select class="tier-select" data-student-id="{{ student.id }}" data-student-name="{{ student.name|escapejs }}" data-url="{% url 'student_set_tier' event.id student.id %}" aria-label="Place for {{ student.name }}" {% if student.status == "sent" %}disabled{% endif %}>
+          <select class="tier-select" data-url="{% url 'student_set_tier' event.id student.id %}" aria-label="Place for {{ student.name }}" {% if student.status == "sent" %}disabled{% endif %}>
             {% for value, label in tier_choices %}<option value="{{ value }}" {% if student.tier == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
         </td>
@@ -418,54 +429,4 @@ document.querySelectorAll('.extra-toggle').forEach(function (box) {
   });
 })();
 </script>
-{% if event.multi_design %}
-{{ tier_owners|json_script:"tier-owners" }}
-<script>
-(function () {
-  // Only one person can be 1st, 2nd or 3rd. A place that is already taken is greyed out everywhere.
-  const dataEl = document.getElementById('tier-owners');
-  if (!dataEl) return;
-  let owners = JSON.parse(dataEl.textContent || '{}');
-  const selects = Array.prototype.slice.call(document.querySelectorAll('.tier-select'));
-  selects.forEach(function (sel) {
-    Array.prototype.forEach.call(sel.options, function (o) { o.dataset.label = o.textContent; });
-    sel.dataset.prev = sel.value;
-  });
-  function refresh() {
-    selects.forEach(function (sel) {
-      Array.prototype.forEach.call(sel.options, function (o) {
-        const owner = owners[o.value];
-        const takenByOther = !!owner && String(owner.id) !== sel.dataset.studentId;
-        o.disabled = takenByOther;
-        o.textContent = takenByOther ? o.dataset.label + ' (taken by ' + owner.name + ')' : o.dataset.label;
-      });
-      if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled) { sel.value = '0'; sel.dataset.prev = '0'; }
-    });
-  }
-  refresh();
-  const token = document.querySelector('input[name=csrfmiddlewaretoken]');
-  selects.forEach(function (sel) {
-    if (!sel.dataset.url) return;       // the add-a-participant box is saved with its form
-    sel.addEventListener('change', function () {
-      const value = sel.value, id = sel.dataset.studentId;
-      const fd = new FormData(); fd.append('value', value);
-      sel.disabled = true;
-      fetch(sel.dataset.url, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': token ? token.value : '' }, body: fd })
-        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-        .then(function (res) {
-          if (!res.ok || !res.d.ok) throw new Error((res.d && res.d.error) || 'Could not save that.');
-          Object.keys(owners).forEach(function (t) { if (String(owners[t].id) === id) delete owners[t]; });
-          if (value !== '0') owners[value] = { id: parseInt(id, 10), name: sel.dataset.studentName || 'this person' };
-          sel.dataset.prev = value;
-          sel.classList.add('saved');
-          setTimeout(function () { sel.classList.remove('saved'); }, 1500);
-          refresh();
-        })
-        .catch(function (err) { sel.value = sel.dataset.prev; alert(err.message || 'Could not save that. Try again.'); })
-        .finally(function () { sel.disabled = false; });
-    });
-  });
-})();
-</script>
-{% endif %}
 {% endblock %}

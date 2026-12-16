@@ -155,6 +155,39 @@ def tier_from_text(value):
     return 0
 
 
+_PASTE_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
+
+
+def parse_pasted_people(text):
+    """Pasted list, one person per line: '* Name — email', 'Name, email', '1. email' or just 'email'.
+    Bullets, numbers and dashes are ignored. Several emails on a line are all read. A missing name is guessed
+    from the email. Returns [{'name', 'email'}] with repeated emails removed."""
+    from .email_tools import tidy_name
+    from .name_guess import guess_name_from_email
+
+    people, seen = [], set()
+    for line in (text or "").splitlines():
+        found = list(_PASTE_EMAIL_RE.finditer(line))
+        if not found:
+            continue
+        label = ""
+        if len(found) == 1:
+            m = found[0]
+            label = line[: m.start()] + " " + line[m.end():]
+            label = re.sub(r"^\s*(?:[*•·►>\-–—]+|\d+[.)])\s*", "", label)
+            label = label.strip(" \t-–—,;:|<>()[]*•·")
+            label = re.sub(r"\s{2,}", " ", label)
+        for m in found:
+            email = m.group(0).strip(".")
+            key = email.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            name = tidy_name(label) if label else ""
+            people.append({"name": name or guess_name_from_email(email), "email": email})
+    return people
+
+
 def parse_excel(excel_field):
     """Read an uploaded participant list and return a list of {'name', 'email'} dicts.
 

@@ -88,7 +88,9 @@
   </div>
 
   <div id="quick-send-mode" style="display: none;">
-    <div class="help-text" style="margin-bottom: 15px;">You'll add the participant name and email after positioning the layout.</div>
+    <label for="pasted_people">Paste your people <span class="muted">(optional)</span></label>
+    <textarea id="pasted_people" name="pasted_people" rows="6" placeholder="* Ashay Deshpande — ashay@gmail.com&#10;* Kunal Bandhichod — kunal@gmail.com&#10;meena@gmail.com" style="width:100%;" autocomplete="off"></textarea>
+    <div class="help-text" style="margin-bottom: 15px;">One person per line. Bullets, numbers and dashes are ignored, and a missing name is taken from the email. You can also add people one by one after positioning the layout.</div>
   </div>
 
   <label for="id_message">Personal message <span class="muted">(optional)</span></label>
