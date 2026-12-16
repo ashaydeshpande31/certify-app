@@ -117,7 +117,7 @@
   <div style="display: flex; gap: 12px; align-items: flex-end;">
     <div style="flex: 1;">
       <label for="quick-name" style="display: block; font-size: 0.9rem; margin-bottom: 4px;">Name</label>
-      <input type="text" id="quick-name" name="name" placeholder="Full name" required style="width: 100%;">
+      <input type="text" id="quick-name" name="name" placeholder="Full name (fills from the email)" style="width: 100%;">
     </div>
     <div style="flex: 1;">
       <label for="quick-email" style="display: block; font-size: 0.9rem; margin-bottom: 4px;">Email</label>
@@ -392,5 +392,30 @@ document.querySelectorAll('.extra-toggle').forEach(function (box) {
       .finally(function () { box.disabled = false; });
   });
 });
+</script>
+<script>
+(function () {
+  // typing an email fills the name by itself: ashay.deshpande@gmail.com -> Ashay Deshpande
+  const url = "{% url 'guess_name' %}";
+  document.querySelectorAll('form').forEach(function (form) {
+    const email = form.querySelector('input[type="email"][name="email"]');
+    const name = form.querySelector('input[type="text"][name="name"]');
+    if (!email || !name || form.dataset.guess === '1' || form.querySelector('input[name="value"]')) return;
+    if (!/add/i.test(form.getAttribute('action') || '') || /add-list/.test(form.getAttribute('action') || '')) return;
+    form.dataset.guess = '1';
+    let timer = null, auto = !name.value;
+    name.addEventListener('input', function () { auto = false; if (!name.value) auto = true; });
+    email.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        if (!auto || email.value.indexOf('@') < 1) { return; }
+        fetch(url + '?email=' + encodeURIComponent(email.value), { credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { if (auto && d.name) name.value = d.name; })
+          .catch(function () {});
+      }, 250);
+    });
+  });
+})();
 </script>
 {% endblock %}

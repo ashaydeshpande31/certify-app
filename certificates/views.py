@@ -34,6 +34,7 @@ from .utils import (
     send_certificate_email,
     store_template_copy,
 )
+from .name_guess import guess_name_from_email
 from .update_utils import chunk_recommended, ensure_check_copy_student, get_check_email, ALLOWED_ATTACHMENT_EXTENSIONS, BATCH_SIZE, DAILY_LIMIT, IMAGE_EXTENSIONS, guess_content_type, rows_from_photo_emails, sent_last_24h
 
 
@@ -588,6 +589,8 @@ def add_quick_send_student(request, event_id):
 
     name = tidy_name(request.POST.get("name", ""))
     email = request.POST.get("email", "").strip()
+    if not name:
+        name = guess_name_from_email(email)
 
     if not name:
         messages.error(request, "Name can't be empty.")
@@ -899,6 +902,12 @@ def student_add_from_list(request, event_id):
     else:
         messages.info(request, "Nobody new in that file. Everyone in it is already on this list.")
     return redirect("student_list", event_id=event.id)
+
+
+@login_required
+def guess_name(request):
+    """Live name suggestion for the add-person forms: ashay.deshpande@... -> Ashay Deshpande."""
+    return JsonResponse({"name": guess_name_from_email(request.GET.get("email", "")[:254])})
 
 
 @login_required
