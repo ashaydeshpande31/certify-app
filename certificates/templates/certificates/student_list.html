@@ -148,7 +148,7 @@
 
 <section class="form-card addlist-card" style="margin-bottom:24px; max-width:none;" aria-labelledby="addlist-title">
   <h3 id="addlist-title" style="margin:0 0 4px;font-size:1rem;">Add late sign-ups</h3>
-  <p class="muted" style="margin:0 0 10px;">Upload the updated file or paste the sheet link again. Only people who are <b>not on this list yet</b> are added. Everyone already here, sent or not, is skipped, so nobody gets a second certificate.</p>
+  <p class="muted" style="margin:0 0 10px;">Choose the updated file or paste the sheet link: new people are added by themselves. Only people who are <b>not on this list yet</b> are added. Everyone already here, sent or not, is skipped, so nobody gets a second certificate.</p>
   <form method="post" action="{% url 'student_add_from_list' event.id %}" enctype="multipart/form-data" class="addlist-form">
     {% csrf_token %}
     <input type="file" name="list_file" accept=".csv,.xlsx,.xls,.pdf,.png,.jpg,.jpeg,.webp,image/*" aria-label="Updated list file">
@@ -519,14 +519,32 @@ document.querySelectorAll('.extra-toggle').forEach(function (box) {
   const hidden = form.querySelector('input[name="photo_emails"]');
   const note = form.parentElement.querySelector('.addlist-note');
   const btn = form.querySelector('button[type="submit"]');
+  let sent = false;
+  function go(text) {
+    if (sent) return; sent = true;
+    btn.disabled = true; btn.textContent = text || 'Adding…';
+    form.submit();
+  }
   PhotoList.attach(input, hidden, function () {
     const f = input.files[0];
     if (!f || !PhotoList.isImage(f)) { PhotoList.paint(note, null); btn.disabled = false; return; }
     const p = input._photo;
     PhotoList.paint(note, PhotoList.message(f, p, f.name));
     btn.disabled = p.state === 'reading';
+    if (p.state === 'found') go('Adding…');            // a picture is added by itself once its emails are read
   });
-  input.addEventListener('change', function () { if (!input.files[0] || !PhotoList.isImage(input.files[0])) { PhotoList.paint(note, null); btn.disabled = false; } });
+  input.addEventListener('change', function () {
+    const f = input.files[0];
+    if (!f) { PhotoList.paint(note, null); btn.disabled = false; return; }
+    if (!PhotoList.isImage(f)) { PhotoList.paint(note, { kind: 'info', text: 'Adding new people from ' + f.name + '…' }); go('Adding…'); }
+  });
+  // a pasted Google Sheet link is added by itself too
+  const link = form.querySelector('input[name="sheet_url"]');
+  function linkOk() { return /^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]{20,}/.test((link.value || '').trim()); }
+  if (link) {
+    link.addEventListener('paste', function () { setTimeout(function () { if (linkOk()) { PhotoList.paint(note, { kind: 'info', text: 'Reading the sheet…' }); go('Adding…'); } }, 60); });
+    link.addEventListener('change', function () { if (linkOk()) go('Adding…'); });
+  }
 })();
 </script>
 {% endblock %}
