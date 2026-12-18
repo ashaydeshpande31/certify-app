@@ -151,7 +151,7 @@
   <p class="muted" style="margin:0 0 10px;">Choose the updated file or paste the sheet link: new people are added by themselves. Only people who are <b>not on this list yet</b> are added. Everyone already here, sent or not, is skipped, so nobody gets a second certificate.</p>
   <form method="post" action="{% url 'student_add_from_list' event.id %}" enctype="multipart/form-data" class="addlist-form">
     {% csrf_token %}
-    <input type="file" name="list_file" accept=".csv,.xlsx,.xls,.pdf,.png,.jpg,.jpeg,.webp,image/*" aria-label="Updated list file">
+    <input type="file" name="list_file" data-no-basket accept=".csv,.xlsx,.xls,.pdf,.png,.jpg,.jpeg,.webp,image/*" aria-label="Updated list file">
     <input type="url" name="sheet_url" placeholder="or paste the Google Sheet link" aria-label="Google Sheet link" inputmode="url">
     <input type="hidden" name="photo_emails" value="">
     <button type="submit" class="btn btn-sm btn-primary">Add new people</button>
