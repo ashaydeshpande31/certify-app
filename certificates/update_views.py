@@ -329,18 +329,21 @@ def update_add_from_list(request, campaign_id):
         messages.error(request, "That list file is over 5 MB. Please upload a smaller file.")
         return redirect("update_detail", campaign_id=campaign.id)
     if up.name.lower().endswith(IMAGE_EXTENSIONS):
-        messages.error(request, "Photos can't be added here. Upload an Excel, CSV, TXT or PDF list.")
-        return redirect("update_detail", campaign_id=campaign.id)
-    try:
-        rows = parse_recipient_file(up)
-    except ValueError as exc:
-        messages.error(request, str(exc))
-        return redirect("update_detail", campaign_id=campaign.id)
-    except Exception:  # noqa: BLE001
-        rows = []
-    if not rows:
-        messages.error(request, "No email found in that file.")
-        return redirect("update_detail", campaign_id=campaign.id)
+        rows = rows_from_photo_emails(request.POST.get("photo_emails", ""))   # read from the picture in the browser
+        if not rows:
+            messages.error(request, "No email found in that picture. Choose a clearer photo or screenshot, or upload an Excel, CSV, TXT or PDF list.")
+            return redirect("update_detail", campaign_id=campaign.id)
+    else:
+        try:
+            rows = parse_recipient_file(up)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+            return redirect("update_detail", campaign_id=campaign.id)
+        except Exception:  # noqa: BLE001
+            rows = []
+        if not rows:
+            messages.error(request, "No email found in that file. A scanned PDF can't be read: upload it as a PNG or JPG picture instead.")
+            return redirect("update_detail", campaign_id=campaign.id)
 
     clean, bad, dupes = _clean_recipients(rows)
     have = {e.lower() for e in campaign.recipients.values_list("email", flat=True)}

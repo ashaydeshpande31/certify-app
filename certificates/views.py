@@ -876,18 +876,22 @@ def student_add_from_list(request, event_id):
         messages.error(request, "That list file is over 5 MB. Please upload a smaller file.")
         return redirect("student_list", event_id=event.id)
     if (up.name or "").lower().endswith(IMAGE_EXTENSIONS):
-        messages.error(request, "Photos can't be added here. Upload an Excel, CSV or PDF list, or add the person by hand.")
-        return redirect("student_list", event_id=event.id)
-    try:
-        rows = parse_excel(up)
-    except ValueError as exc:
-        messages.error(request, str(exc))
-        return redirect("student_list", event_id=event.id)
-    except Exception:  # noqa: BLE001 - unreadable file
-        rows = []
-    if not rows:
-        messages.error(request, "No email found in that file. Upload an Excel, CSV or PDF list with Name and Email columns.")
-        return redirect("student_list", event_id=event.id)
+        # a photo or screenshot: the browser already read the emails out of it; names are guessed from the addresses
+        rows = rows_from_photo_emails(request.POST.get("photo_emails", ""))
+        if not rows:
+            messages.error(request, "No email found in that picture. Choose a clearer photo or screenshot, or upload an Excel, CSV or PDF list.")
+            return redirect("student_list", event_id=event.id)
+    else:
+        try:
+            rows = parse_excel(up)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+            return redirect("student_list", event_id=event.id)
+        except Exception:  # noqa: BLE001 - unreadable file
+            rows = []
+        if not rows:
+            messages.error(request, "No email found in that file. Upload an Excel, CSV or PDF list with Name and Email columns. A scanned PDF can't be read: upload it as a PNG or JPG picture instead.")
+            return redirect("student_list", event_id=event.id)
 
     have = {e.lower() for e in event.students.values_list("email", flat=True)}
     removed = {e.lower() for e in event.deleted_entries.values_list("email", flat=True)}

@@ -1,4 +1,5 @@
 {% extends "certificates/base.html" %}
+{% load static %}
 {% block title %}{{ campaign.subject }}{% endblock %}
 {% block content %}
 
@@ -201,10 +202,13 @@
   <p class="muted" style="margin:0 0 10px;">Upload the updated file or paste the sheet link again. Only people who are <b>not on this list yet</b> are added. Everyone already here, sent or not, is skipped, so nobody gets a second message.</p>
   <form method="post" action="{% url 'update_add_from_list' campaign.id %}" enctype="multipart/form-data" class="addlist-form">
     {% csrf_token %}
-    <input type="file" name="list_file" accept=".csv,.xlsx,.xls,.pdf,.txt" aria-label="Updated list file">
+    <input type="file" name="list_file" accept=".csv,.xlsx,.xls,.pdf,.txt,.png,.jpg,.jpeg,.webp,image/*" aria-label="Updated list file">
     <input type="url" name="sheet_url" placeholder="or paste the Google Sheet link" aria-label="Google Sheet link" inputmode="url">
+    <input type="hidden" name="photo_emails" value="">
     <button type="submit" class="btn btn-sm btn-primary">Add new people</button>
   </form>
+  <div class="addlist-note muted" style="display:none;margin-top:8px;font-size:.85rem;" aria-live="polite"></div>
+  <p class="muted" style="margin:8px 0 0;font-size:.8rem;">Works with Excel, CSV, PDF, a Google Sheet link, or a photo or screenshot (PNG or JPG). Names from a picture are guessed from the email addresses.</p>
 </section>
 
 <form method="post" action="{% url 'update_add_recipient' campaign.id %}" class="form-card" style="margin-bottom:24px; max-width:none;">
@@ -488,6 +492,25 @@ function toggleRecipientEdit(id) {
       }, 250);
     });
   });
+})();
+</script>
+<script src="{% static 'certificates/js/photo_list.js' %}"></script>
+<script>
+(function () {
+  const form = document.querySelector('.addlist-form');
+  if (!form || !window.PhotoList) return;
+  const input = form.querySelector('input[type="file"]');
+  const hidden = form.querySelector('input[name="photo_emails"]');
+  const note = form.parentElement.querySelector('.addlist-note');
+  const btn = form.querySelector('button[type="submit"]');
+  PhotoList.attach(input, hidden, function () {
+    const f = input.files[0];
+    if (!f || !PhotoList.isImage(f)) { PhotoList.paint(note, null); btn.disabled = false; return; }
+    const p = input._photo;
+    PhotoList.paint(note, PhotoList.message(f, p, f.name));
+    btn.disabled = p.state === 'reading';
+  });
+  input.addEventListener('change', function () { if (!input.files[0] || !PhotoList.isImage(input.files[0])) { PhotoList.paint(note, null); btn.disabled = false; } });
 })();
 </script>
 {% endblock %}
