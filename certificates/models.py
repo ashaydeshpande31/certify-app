@@ -39,7 +39,7 @@ class Event(models.Model):
     name_y_percent = models.FloatField(default=50.0)
     font_size = models.PositiveIntegerField(default=48)
     font_choice = models.CharField(max_length=40, default="serif")
-    font_color = models.CharField(max_length=7, default="#1B2A4A")
+    font_color = models.CharField(max_length=7, default="#0D0D0D")
     text_align = models.CharField(
         max_length=10, default="center", choices=[("left", "Left"), ("center", "Center"), ("right", "Right")]
     )
@@ -109,7 +109,7 @@ class EventDesign(models.Model):
     name_y_percent = models.FloatField(default=50.0)
     font_size = models.PositiveIntegerField(default=48)
     font_choice = models.CharField(max_length=40, default="serif")
-    font_color = models.CharField(max_length=7, default="#1B2A4A")
+    font_color = models.CharField(max_length=7, default="#0D0D0D")
     text_align = models.CharField(max_length=10, default="center")
 
     class Meta:

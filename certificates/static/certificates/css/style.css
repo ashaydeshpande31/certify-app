@@ -1339,3 +1339,18 @@ input:focus, select:focus, textarea:focus, .file-drop:focus-within { border-colo
 body h1, body h2, body h3, body h4 { font-weight: 400; }
 .mock-cert h2 { font-weight: 700; }
 .hero h1 { font-weight: 400; letter-spacing: -0.015em; }
+
+/* colour picker: one tidy row that opens a palette upwards */
+.color-dd { position: relative; }
+.color-toggle { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 14px; background: var(--ink-700); border: 1px solid var(--ink-border); border-radius: var(--radius-sm); color: var(--text-hi); cursor: pointer; text-align: left; font: inherit; }
+.color-toggle:hover, .color-dd.open .color-toggle { border-color: var(--accent-soft); }
+.color-toggle:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+.ct-dot { width: 22px; height: 22px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px var(--ink-border), inset 0 0 0 2px var(--ink-700); }
+.ct-name { flex: 1; font-size: .92rem; }
+.ct-hex { font-family: var(--mono); font-size: .78rem; color: var(--text-dim); }
+.color-toggle .ft-arrow { width: 12px; transition: transform .15s; transform: rotate(180deg); }
+.color-dd.open .ft-arrow { transform: rotate(0deg); }
+.color-panel { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 30; padding: 14px; background: var(--ink-800); border: 1px solid var(--accent-soft); border-radius: 12px; box-shadow: 0 -14px 36px rgba(0,0,0,.4); }
+.color-panel[hidden] { display: none; }
+.color-panel .swatches { gap: 10px; margin-top: 0; }
+.color-panel .color-custom { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ink-border); }

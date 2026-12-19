@@ -273,14 +273,14 @@ def _layout_from(get):
         except (TypeError, ValueError):
             return default
     picked = get("font_choice") or "serif"
-    color = get("font_color") or "#1B2A4A"
+    color = get("font_color") or "#0D0D0D"
     align = get("text_align") or "center"
     return {
         "name_x_percent": num("name_x_percent", 50.0, 0.0, 100.0),
         "name_y_percent": num("name_y_percent", 50.0, 0.0, 100.0),
         "font_size": int(num("font_size", 48, 8, 600, int)),
         "font_choice": picked if picked in FONT_FILES or picked in ("serif", "sans", "script") else "serif",
-        "font_color": color if re.fullmatch(r"#[0-9a-fA-F]{6}", color) else "#1B2A4A",
+        "font_color": color if re.fullmatch(r"#[0-9a-fA-F]{6}", color) else "#0D0D0D",
         "text_align": align if align in ("left", "center", "right") else "center",
     }
 

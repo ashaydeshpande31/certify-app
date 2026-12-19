@@ -82,6 +82,14 @@
       </div>
 
       <label id="color-label">Color</label>
+      <div class="color-dd" id="color-dd">
+        <button type="button" class="color-toggle" id="color-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="color-panel">
+          <span class="ct-dot" id="ct-dot"></span>
+          <span class="ct-name" id="ct-name">Black</span>
+          <span class="ct-hex" id="ct-hex">#0D0D0D</span>
+          <svg class="ft-arrow" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="color-panel" id="color-panel" hidden>
       <div class="swatches" id="color-swatches" role="group" aria-labelledby="color-label">
         <button type="button" class="swatch" style="background:#1B2A4A" data-color="#1B2A4A" title="Navy" aria-label="Navy" aria-pressed="false"></button>
         <button type="button" class="swatch" style="background:#0D0D0D" data-color="#0D0D0D" title="Black" aria-label="Black" aria-pressed="false"></button>
@@ -104,12 +112,13 @@
       </div>
       <div class="color-custom">
         <label for="color_custom" class="muted" style="margin:0;font-size:.85rem;">Any colour</label>
-        <input type="color" id="color_custom" value="#1B2A4A" aria-label="Pick any colour">
-        <input type="text" id="color_hex" maxlength="7" value="#1B2A4A" aria-label="Colour hex code" spellcheck="false" autocomplete="off">
+        <input type="color" id="color_custom" value="#0d0d0d" aria-label="Pick any colour">
+        <input type="text" id="color_hex" maxlength="7" value="#0D0D0D" aria-label="Colour hex code" spellcheck="false" autocomplete="off">
+      </div>
+        </div>
       </div>
 
-
-      <details class="design-swap"{% if template_missing %} open{% endif %}>
+<details class="design-swap"{% if template_missing %} open{% endif %}>
         <summary>{% if template_missing %}Upload the design again{% else %}Replace design image (optional){% endif %}</summary>
         {% if event.multi_design %}<label for="template_image">Participants design</label>{% endif %}
         <input type="file" id="template_image" name="template_image" accept="image/png,image/jpeg">
@@ -343,7 +352,19 @@ window.addEventListener('resize', updateMarkerFontSize);
       if (on) hit = true;
     });
     picker.classList.toggle('active', !hit);
+    const hitSw = Array.prototype.filter.call(sws, function (s) { return s.dataset.color.toUpperCase() === c; })[0];
+    document.getElementById('ct-dot').style.background = c;
+    document.getElementById('ct-name').textContent = hitSw ? hitSw.title : 'Custom';
+    document.getElementById('ct-hex').textContent = c;
   }
+  (function () {
+    const dd = document.getElementById('color-dd'), tg = document.getElementById('color-toggle'), pn = document.getElementById('color-panel');
+    function set(open) { pn.hidden = !open; dd.classList.toggle('open', open); tg.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+    tg.addEventListener('click', function () { set(pn.hidden); });
+    document.addEventListener('click', function (e) { if (!dd.contains(e.target)) set(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') set(false); });
+    sws.forEach(function (sw) { sw.addEventListener('click', function () { set(false); }); });
+  })();
   sws.forEach(function (sw) { sw.addEventListener('click', function () { setColor(this.dataset.color); }); });
   picker.addEventListener('input', function () { setColor(this.value); });
   hexBox.addEventListener('input', function () {
@@ -352,7 +373,7 @@ window.addEventListener('resize', updateMarkerFontSize);
     if (/^#[0-9a-fA-F]{6}$/.test(v)) setColor(v);
   });
   hexBox.addEventListener('blur', function () { this.value = colorHidden.value; });
-  setColor(/^#[0-9a-fA-F]{6}$/.test(colorHidden.value) ? colorHidden.value : '#1B2A4A');
+  setColor(/^#[0-9a-fA-F]{6}$/.test(colorHidden.value) ? colorHidden.value : '#0D0D0D');
   window.positionSetColor = setColor;
 })();
 
