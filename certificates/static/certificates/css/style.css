@@ -1178,3 +1178,105 @@ img, svg, video { max-width: 100%; }
 .tier-toast { position: fixed; left: 50%; bottom: 90px; transform: translate(-50%, 12px); max-width: min(92vw, 460px); background: var(--ink-700); color: var(--text-hi); border: 1px solid var(--accent-soft); border-radius: 12px; padding: 10px 16px; font-size: .9rem; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 80; }
 .tier-toast.show { opacity: 1; transform: translate(-50%, 0); }
 @media (max-width: 720px) { .list-tools input[type="search"] { max-width: none; flex-basis: 100%; } }
+
+/* =====================================================================
+   UI polish layer (presentation only): header that fits every width,
+   consistent controls, cards, tables and spacing.
+   ===================================================================== */
+
+/* ---- controls: every input looks the same ---- */
+input[type=url], input[type=password], input[type=tel], input[type=date] {
+  width: 100%; background: var(--ink-700); border: 1px solid var(--ink-border); border-radius: var(--radius-sm);
+  padding: 11px 13px; color: var(--text-hi); font-family: var(--body); font-size: 0.95rem;
+}
+input[type=file] { color: var(--text-mid); font-family: var(--body); font-size: 0.9rem; max-width: 100%; }
+input[type=file]::file-selector-button {
+  margin-right: 12px; padding: 8px 14px; border: 1px solid var(--ink-border); border-radius: var(--radius-sm);
+  background: var(--ink-700); color: var(--text-hi); font: inherit; font-weight: 600; cursor: pointer;
+}
+input[type=file]::file-selector-button:hover { border-color: var(--accent-soft); color: var(--accent-soft); }
+.addlist-form input[type=file], .design-swap input[type=file], .extra-card input[type=file] {
+  background: var(--ink-700); border: 1px dashed var(--ink-border); border-radius: var(--radius-sm); padding: 8px;
+}
+select { cursor: pointer; }
+
+/* ---- cards: same radius, padding, no empty band at the top ---- */
+.form-card { padding: 24px; box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+.form-card > label:first-of-type, .form-card > form > label:first-of-type, .form-card .lc-title:first-child { margin-top: 0; }
+.form-card h3 { margin: 0 0 4px; font-size: 1.02rem; }
+legend.field-legend, .field-legend { display: block; font-size: 0.88rem; font-weight: 600; color: var(--text-mid); margin: 22px 0 8px; padding: 0; }
+fieldset { min-width: 0; }
+.form-card fieldset + label, .form-card .file-drop + label { margin-top: 22px; }
+body:has(.tbl-students) .form-card, body:has(.tbl-updates) .form-card { max-width: none; }
+body:has(.tbl-students) .page > .form-card, body:has(.tbl-updates) .page > .form-card { margin-bottom: 16px; }
+.page > .form-card + .form-card { margin-top: 0; }
+
+/* ---- header: one tidy row on wide screens, two rows on tablets, compact on phones ---- */
+.topbar { padding: 12px max(20px, 3vw); gap: 14px; }
+.topbar .brand { flex: 0 0 auto; }
+.top-right { min-width: 0; gap: 8px; }
+.quota-pill { width: auto; min-width: 0; }
+.nav-user { width: auto; max-width: 160px; margin: 0 4px 0 8px; }
+.install-btn[hidden] { display: none !important; visibility: visible; }
+.topnav { gap: 2px; }
+.topnav a:not(.nav-cta), .topnav .nav-link-btn { padding: 8px 11px; }
+.topbar .top-right, .topbar .topnav { flex-shrink: 1; }
+@media (max-width: 1499px) { .nav-user { display: none; } }
+@media (min-width: 721px) and (max-width: 1239px) {
+  .topbar { flex-wrap: wrap; row-gap: 4px; justify-content: flex-start; padding-bottom: 8px; }
+  .topbar .brand { margin-right: auto; }
+  .top-right { display: contents; }
+  .quota-wrap { order: 1; }
+  .settings-link, .help-link, .install-btn, #theme-toggle { order: 2; }
+  .topnav { order: 3; flex: 0 0 100%; justify-content: flex-start; margin: 0 -8px; padding-top: 4px; border-top: 1px solid var(--ink-border); }
+  .topnav .nav-out { margin-left: auto; }
+  .topnav a.is-active { border-radius: 10px; }
+}
+
+/* ---- tables: compact on laptops, cards on tablets and phones ---- */
+.tbl-students th, .tbl-students td, .tbl-updates th, .tbl-updates td { padding: 11px 12px; }
+.tbl-students .cell-actions .btn { padding: 6px 10px; }
+@media (min-width: 901px) and (max-width: 1100px) {
+  .tbl-students th:first-child, .tbl-students td:first-child { display: none; }
+  .tbl-students th, .tbl-students td { padding: 10px 8px; font-size: 0.88rem; }
+}
+@media (min-width: 721px) and (max-width: 900px) {
+  .table-card { background: none; border: 0; overflow: visible; }
+  table { min-width: 0; display: block; }
+  table thead { display: none; }
+  table tbody { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  table tbody tr {
+    display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center;
+    background: var(--ink-800); border: 1px solid var(--ink-border); border-radius: 14px; padding: 14px;
+  }
+  table tbody td { display: block; padding: 0; border: 0; }
+  .cell-sno { display: none !important; }
+  .cell-name { grid-column: 1; font-size: 1rem; }
+  .cell-email { grid-column: 1 / -1; grid-row: 2; word-break: break-all; }
+  .tbl-updates td:nth-child(4) { grid-column: 2; grid-row: 1; }
+  .tbl-students .cell-status { grid-column: 2; grid-row: 1; }
+  .tbl-students .cell-tier, .tbl-students .cell-cert, .tbl-students .cell-extra { grid-column: 1 / -1; margin-top: 6px; }
+  .tbl-students .cell-tier .tier-select { width: 100%; min-height: 40px; }
+  .tbl-students .cell-actions { grid-column: 1 / -1; margin-top: 8px; display: flex !important; gap: 8px; text-align: left; }
+  .tbl-students .cell-actions form { display: block !important; flex: 1; }
+  .tbl-students .cell-actions .btn { width: 100%; min-height: 40px; justify-content: center; }
+  .tbl-students .cell-actions > .btn { flex: 1; }
+  table tbody tr.edit-row { display: block; grid-column: 1 / -1; padding: 0; background: none; border: 0; }
+  .edit-row td { display: block; background: var(--ink-700); border-radius: 14px; padding: 14px; }
+  .empty-row { grid-column: 1 / -1; }
+}
+
+/* ---- phones: touch-friendly controls, no wasted padding ---- */
+@media (max-width: 720px) {
+  .form-card { padding: 18px; }
+  .btn { min-height: 44px; }
+  .btn-sm { min-height: 40px; }
+  input[type=text], input[type=email], input[type=number], input[type=search], input[type=url], select, textarea { min-height: 44px; }
+  .addlist-form input[type=file] { width: 100%; flex-basis: 100%; }
+  .addlist-form input[type=url] { flex-basis: 100%; }
+  .page { padding-left: 16px; padding-right: 16px; }
+  .topbar { padding-left: 12px; padding-right: 12px; }
+}
+@media (min-width: 721px) { .tier-select { min-height: 0; } }
+.form-card fieldset { margin-top: 22px; }
+.form-card fieldset > legend.field-legend { margin: 0 0 8px; float: none; width: 100%; }
