@@ -1280,3 +1280,62 @@ body:has(.tbl-students) .page > .form-card, body:has(.tbl-updates) .page > .form
 @media (min-width: 721px) { .tier-select { min-height: 0; } }
 .form-card fieldset { margin-top: 22px; }
 .form-card fieldset > legend.field-legend { margin: 0 0 8px; float: none; width: 100%; }
+
+/* =====================================================================
+   Stitch redesign tokens (dark theme): deeper navy surfaces, 1px borders,
+   12px cards / 8px controls, Alata headings + Instrument Sans body.
+   Logo, plane and sending animations are untouched.
+   ===================================================================== */
+:root:not([data-theme="light"]) {
+  --ink-900: #0b101d;
+  --ink-800: #12192b;
+  --ink-700: #182035;
+  --ink-600: #1f2a44;
+  --ink-border: #25314d;
+  --accent: #3b66f5;
+  --accent-hover: #5078f7;
+  --accent-soft: #b7c4ff;
+  --accent-wash: rgba(59, 102, 245, 0.16);
+  --text-hi: #f1f5f9;
+  --text-mid: #cbd5e1;
+  --text-dim: #94a3b8;
+  --ok: #34d399;
+  --ok-bg: #0f2e28;
+  --err: #f87171;
+  --err-bg: #33161e;
+}
+:root {
+  --display: 'Alata', 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
+  --body: 'Instrument Sans', 'Public Sans', -apple-system, 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Spline Sans Mono', ui-monospace, Consolas, monospace;
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+h1, h2, h3, .section-head h2 { font-weight: 400; letter-spacing: -0.01em; }
+.mock-cert-eyebrow, .mock-cert h2 { font-family: 'Bricolage Grotesque', 'Segoe UI', sans-serif; }
+.page > h1, .page-title { font-size: clamp(1.5rem, 1.2rem + 1vw, 1.75rem); line-height: 1.2; }
+label { font-size: 0.8rem; font-weight: 500; color: var(--text-hi); margin: 18px 0 6px; }
+.help-text, .muted { color: var(--text-dim); }
+input[type=text], input[type=email], input[type=number], input[type=search], input[type=url], select, textarea { padding: 10px 14px; font-size: 0.9rem; background: var(--ink-700); }
+input:focus, select:focus, textarea:focus, .file-drop:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.btn { font-weight: 500; font-size: 0.9rem; padding: 10px 18px; }
+.btn-primary { background: var(--accent); }
+.btn-ghost { background: var(--ink-700); }
+.btn-ghost:hover { background: var(--ink-600); color: var(--text-hi); border-color: var(--ink-border); }
+.form-card, .card, .table-card, .event-card, .stat-card { border-radius: var(--radius); box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.topbar { background: color-mix(in srgb, #080c17 88%, transparent); }
+[data-theme="light"] .topbar { background: color-mix(in srgb, var(--ink-900) 88%, transparent); }
+.topnav a:not(.nav-cta), .topnav .nav-link-btn { font-size: 0.875rem; font-weight: 500; border-radius: 8px; color: var(--text-dim); }
+.topnav a:not(.nav-cta):hover, .topnav .nav-link-btn:hover { background: var(--ink-700); color: var(--text-hi); }
+.topnav a.is-active { background: var(--accent); color: #fff; }
+.quota-pill { font-family: var(--mono); font-size: 0.75rem; background: var(--ink-700); }
+.file-drop { border-color: #64748b; border-radius: 12px; background: var(--ink-700); }
+.file-drop:hover { border-color: var(--accent-soft); }
+.choice-card, .dm-opt { border-radius: 12px; }
+.dm-opt { background: #080c17; }
+[data-theme="light"] .dm-opt { background: var(--ink-700); }
+.dm-opt:has(input:checked) { background: var(--ink-700); border-color: var(--accent); }
+.tbl-students td.cell-email, .mono { font-family: var(--mono); font-size: 0.78rem; }
+body h1, body h2, body h3, body h4 { font-weight: 400; }
+.mock-cert h2 { font-weight: 700; }
+.hero h1 { font-weight: 400; letter-spacing: -0.015em; }
