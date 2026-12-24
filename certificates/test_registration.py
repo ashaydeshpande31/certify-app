@@ -58,6 +58,29 @@ class RegistrationTests(TestCase):
     def test_rows_without_a_team_name_are_skipped(self):
         self.assertEqual(teams_from_rows([["Team Name", "Email"], ["", "a@gmail.com"]]), [])
 
+    def test_title_lines_above_the_headings_are_skipped(self):
+        rows = [["Vibe-a-thon registrations", "", ""], [], ["Sr", "Team Name", "Email"], ["1", "Aeromind", "a@gmail.com"], ["2", "Zed", "z@gmail.com"]]
+        t, info = read_sheet(rows)
+        self.assertEqual([(x["team_name"], x["row"]) for x in t], [("Aeromind", 1), ("Zed", 2)])
+        self.assertEqual(info["team_col"], "Team Name")
+
+    def test_excel_file_uses_the_sheet_with_the_team_column_and_plain_numbers(self):
+        import io
+        import openpyxl
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        wb = openpyxl.Workbook()
+        wb.active.title = "Notes"
+        wb.active.append(["nothing useful here"])
+        ws = wb.create_sheet("Form responses 1")
+        ws.append(["Timestamp", "Team Name", "Email Address"])
+        ws.append(["x", 7.0, "a@gmail.com"])
+        ws.append(["y", "Aeromind", "b@gmail.com"])
+        buf = io.BytesIO(); wb.save(buf)
+        from certificates.registration import rows_from_upload
+        up = SimpleUploadedFile("reg.xlsx", buf.getvalue())
+        t, _ = read_sheet(rows_from_upload(up))
+        self.assertEqual([x["team_name"] for x in t], ["7", "Aeromind"])
+
     def test_new_teams_get_consecutive_ids_from_the_start_number(self):
         added, _ = import_teams(self.c, self.teams(row("Aeromind", "Asha", "a@gmail.com"), row("Byte Bandits", "Bhav", "b@gmail.com")))
         self.assertEqual([r.team_id for r in added], ["VAT-49", "VAT-50"])

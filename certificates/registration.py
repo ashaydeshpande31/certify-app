@@ -24,8 +24,17 @@ class RegistrationError(ValueError):
     """A problem with the sheet or file, worded so the organiser can fix it."""
 
 
-def rows_from_upload(upload):
-    """Return a list of rows (lists of cell text) from a .csv or .xlsx upload."""
+def _cell_text(c):
+    if c is None:
+        return ""
+    if isinstance(c, float) and c.is_integer():
+        return str(int(c))                 # 7.0 -> 7, so a numeric team name is not shown as 7.0
+    return str(c).strip()
+
+
+def rows_from_upload(upload, team_hint=""):
+    """Return a list of rows (lists of cell text) from a .csv or .xlsx upload.
+    For an Excel file with several sheets, the sheet that has the team name heading is used."""
     name = (getattr(upload, "name", "") or "").lower()
     upload.seek(0)
     raw = upload.read()
@@ -33,11 +42,14 @@ def rows_from_upload(upload):
         try:
             import openpyxl
 
-            wb = openpyxl.load_workbook(BytesIO(raw), data_only=True, read_only=True)
+            wb = openpyxl.load_workbook(BytesIO(raw), data_only=True)
         except Exception:  # noqa: BLE001
             raise RegistrationError("We couldn't open that spreadsheet. Save it as .xlsx or .csv and try again.")
-        ws = wb.worksheets[0]
-        return [["" if c is None else str(c).strip() for c in row] for row in ws.iter_rows(values_only=True)]
+        sheets = [[[_cell_text(c) for c in row] for row in ws.iter_rows(values_only=True)] for ws in wb.worksheets]
+        for rows in sheets:
+            if _header_index(rows, team_hint) is not None:
+                return rows
+        return sheets[0] if sheets else []
     if name.endswith((".csv", ".txt")):
         try:
             text = raw.decode("utf-8-sig")
@@ -99,6 +111,16 @@ def _find_columns(header, team_hint="", email_hint=""):
     return team, name, email
 
 
+def _header_index(rows, team_hint=""):
+    """Index (in the non-empty rows) of the heading row: the first of the top 25 rows that has a team name column.
+    This copes with title lines or blank rows above the headings."""
+    table = [r for r in rows if any((c or "").strip() for c in r)]
+    for i, r in enumerate(table[:25]):
+        if _find_columns(r, team_hint)[0] is not None:
+            return i
+    return None
+
+
 def read_sheet(rows, team_hint="", email_hint=""):
     """Read the registrations. Returns (teams, info). The team name comes only from the team-name
     column; if that column can't be found this stops with a clear message instead of guessing.
@@ -106,7 +128,8 @@ def read_sheet(rows, team_hint="", email_hint=""):
     table = [r for r in rows if any((c or "").strip() for c in r)]
     if not table:
         raise RegistrationError("That sheet is empty.")
-    header = table[0]
+    h_i = _header_index(rows, team_hint)
+    header = table[h_i if h_i is not None else 0]
     team_col, name_col, email_col = _find_columns(header, team_hint, email_hint)
     shown = ", ".join('"%s"' % h.strip() for h in header if (h or "").strip()) or "(none)"
     if team_col is None:
@@ -117,7 +140,7 @@ def read_sheet(rows, team_hint="", email_hint=""):
             f"The headings in the sheet are: {shown}. Rename the heading in the sheet, or type it exactly under "
             "\"Team name column\" (advanced)."
         )
-    data = table[1:]
+    data = table[(h_i or 0) + 1:]
     if email_col is None:     # no heading says "email": use the column that holds the most addresses
         width = max((len(r) for r in data), default=0)
         counts = [sum(1 for r in data if i < len(r) and _EMAIL_RE.search(r[i])) for i in range(width)]
@@ -208,7 +231,7 @@ def sync_from_sheet(campaign):
         upload = file_from_sheet_url(campaign.sheet_url, who="reg:%s" % campaign.owner_id)
     except SheetError as exc:
         raise RegistrationError(str(exc))
-    teams, _ = read_sheet(rows_from_upload(upload), campaign.team_col, campaign.email_col)
+    teams, _ = read_sheet(rows_from_upload(upload, campaign.team_col), campaign.team_col, campaign.email_col)
     if not teams:
         raise RegistrationError("No team with an email address was found in that sheet yet.")
     return import_teams(campaign, teams)

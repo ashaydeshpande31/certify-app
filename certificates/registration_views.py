@@ -110,7 +110,7 @@ def registration_new(request):
     if not errors:
         try:
             upload = list_file or file_from_sheet_url(sheet_link, who="reg:%s" % request.user.pk)
-            teams, info = read_sheet(rows_from_upload(upload), team_col, email_col)
+            teams, info = read_sheet(rows_from_upload(upload, team_col), team_col, email_col)
         except (SheetError, RegistrationError) as exc:
             errors.append(str(exc))
         except Exception:  # noqa: BLE001
@@ -152,7 +152,7 @@ def registration_sync(request, campaign_id):
     up = request.FILES.get("list_file")
     try:
         if up:
-            teams, info = read_sheet(rows_from_upload(up), campaign.team_col, campaign.email_col)
+            teams, info = read_sheet(rows_from_upload(up, campaign.team_col), campaign.team_col, campaign.email_col)
             added, skipped = import_teams(campaign, teams)
         else:
             added, skipped = sync_from_sheet(campaign)
