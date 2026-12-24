@@ -153,3 +153,18 @@ class RegistrationTests(TestCase):
         c = UpdateCampaign.objects.exclude(pk=self.c.pk).get()
         self.assertEqual(list(c.recipients.values_list("team_id", flat=True)), ["VAT-48", "VAT-49"])
         self.assertEqual(self.client.get(r["Location"]).status_code, 200)
+
+    def test_preview_returns_the_real_rows_without_saving_anything(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        csv_data = "Sr,Team Name,Email\n1,Aeromind,a@gmail.com\n2,Zed,z@gmail.com\n".encode()
+        before = UpdateCampaign.objects.count()
+        r = self.client.post(reverse("registration_preview"), {"list_file": SimpleUploadedFile("reg.csv", csv_data)})
+        j = r.json()
+        self.assertEqual([(t["row"], t["team"]) for t in j["teams"]], [(1, "Aeromind"), (2, "Zed")])
+        self.assertEqual(j["info"]["team_col"], "Team Name")
+        self.assertEqual(UpdateCampaign.objects.count(), before)
+
+    def test_preview_explains_a_missing_team_column(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        r = self.client.post(reverse("registration_preview"), {"list_file": SimpleUploadedFile("reg.csv", b"Name,Email\nA,a@gmail.com\n")})
+        self.assertIn("team name", r.json()["error"].lower())

@@ -22,6 +22,13 @@
   <input type="number" id="start_from" name="start_from" value="{{ start_from }}" min="1" max="100000">
   <div class="help-text">Already emailed the first teams by hand? Enter the number of the first team that still needs an email. For example, if you already emailed 40 teams, enter <b>41</b>. Registration 1 is the first team under the header row, which is row 2 of the sheet. Earlier teams are skipped and use up no Team ID.</div>
 
+  <div class="reg-preview-box" id="pv" hidden>
+    <div class="pv-head"><b id="pv-title"></b><span class="muted" id="pv-sub"></span></div>
+    <div class="pv-scroll"><table class="pv-table"><thead><tr><th>#</th><th>Team name</th><th>Email</th><th>Team ID</th></tr></thead><tbody id="pv-body"></tbody></table></div>
+    <div class="help-text">Tap a team to start from it. Grey rows are skipped (already emailed).</div>
+  </div>
+  <div class="field-error" id="pv-error" style="display:none;"></div>
+
   <div class="reg-numbers" style="margin-top:6px;">
     <div>
       <label for="id_prefix">Team ID prefix</label>
@@ -62,6 +69,63 @@
 </form>
 
 <script>
+(function () {
+  const form = document.getElementById('reg-form');
+  const fileIn = document.getElementById('list_file'), link = document.getElementById('sheet_url');
+  const sf = document.getElementById('start_from'), pre = document.getElementById('id_prefix'), num = document.getElementById('start_number');
+  const tc = document.getElementById('team_col'), ec = document.getElementById('email_col');
+  const box = document.getElementById('pv'), body = document.getElementById('pv-body'), err = document.getElementById('pv-error');
+  let data = null, timer = null, seq = 0;
+
+  function idFor(i) {
+    const p = (pre.value || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    const n = (parseInt(num.value || '1', 10) || 1) + i;
+    return p ? p + '-' + n : String(n);
+  }
+  function esc(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+  function render() {
+    if (!data) { box.hidden = true; return; }
+    const from = parseInt(sf.value || '1', 10) || 1;
+    let k = 0, skipped = 0, html = '';
+    data.teams.forEach(function (t) {
+      const skip = t.row < from;
+      if (skip) skipped++;
+      html += '<tr data-row="' + t.row + '" class="' + (skip ? 'pv-skip' : '') + (t.row === from ? ' pv-first' : '') + '"><td>' + t.row + '</td><td>' + esc(t.team) + '</td><td>' + esc(t.email) + '</td><td>' + (skip ? '<span class="muted">skipped</span>' : '<b>' + esc(idFor(k++)) + '</b>') + '</td></tr>';
+    });
+    body.innerHTML = html;
+    document.getElementById('pv-title').textContent = 'Read ' + data.total + ' team' + (data.total === 1 ? '' : 's') + ' from the "' + data.info.team_col + '" column';
+    document.getElementById('pv-sub').textContent = ' · ' + skipped + ' skipped, ' + (data.total - skipped) + ' will get an email';
+    box.hidden = false;
+    const first = body.querySelector('.pv-first');
+    if (first && skipped) { const sc = box.querySelector('.pv-scroll'); sc.scrollTop = Math.max(first.offsetTop - 60, 0); }
+  }
+  function load() {
+    const hasFile = fileIn.files && fileIn.files.length, url = (link.value || '').trim();
+    if (!hasFile && !/^https:\/\/docs\.google\.com\/spreadsheets\/d\//.test(url)) { data = null; err.style.display = 'none'; render(); return; }
+    const fd = new FormData(form);
+    fd.delete('attachments'); fd.delete('message'); fd.delete('subject');
+    const mine = ++seq;
+    document.getElementById('pv-title').textContent = 'Reading the sheet…'; document.getElementById('pv-sub').textContent = ''; body.innerHTML = ''; box.hidden = false; err.style.display = 'none';
+    fetch('{% url "registration_preview" %}', { method: 'POST', body: fd, credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (mine !== seq) return;
+        if (j.error) { data = null; box.hidden = true; err.textContent = j.error; err.style.display = 'block'; return; }
+        data = j; render();
+      })
+      .catch(function () { if (mine !== seq) return; data = null; box.hidden = true; err.textContent = 'Could not read the sheet just now. Try again.'; err.style.display = 'block'; });
+  }
+  function later() { clearTimeout(timer); timer = setTimeout(load, 500); }
+  fileIn.addEventListener('change', load);
+  link.addEventListener('change', load); link.addEventListener('paste', later);
+  tc.addEventListener('change', load); ec.addEventListener('change', load);
+  [sf, pre, num].forEach(function (el) { el.addEventListener('input', render); });
+  body.addEventListener('click', function (e) {
+    const tr = e.target.closest('tr[data-row]'); if (!tr) return;
+    sf.value = tr.dataset.row; render();
+  });
+  if (fileIn.files.length || (link.value || '').trim()) load();
+})();
 (function () {
   const p = document.getElementById('id_prefix'), n = document.getElementById('start_number'), ex = document.getElementById('id-example');
   function show() {

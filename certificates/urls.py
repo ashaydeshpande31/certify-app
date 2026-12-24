@@ -56,6 +56,7 @@ urlpatterns = [
     path("updates/<int:campaign_id>/auto/kick/", update_views.update_auto_kick, name="update_auto_kick"),
     # Registration confirmations (one email per team, each with its own Team ID)
     path("registrations/new/", registration_views.registration_new, name="registration_new"),
+    path("registrations/preview/", registration_views.registration_preview, name="registration_preview"),
     path("registrations/<int:campaign_id>/sync/", registration_views.registration_sync, name="registration_sync"),
     path("registrations/<int:campaign_id>/settings/", registration_views.registration_settings, name="registration_settings"),
     path("cron/registrations/", registration_views.cron_registrations, name="cron_registrations"),

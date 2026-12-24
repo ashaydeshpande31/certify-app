@@ -147,6 +147,34 @@ def registration_new(request):
 
 @login_required
 @require_POST
+@throttle("reg-preview", 40, 60, kind="page")
+def registration_preview(request):
+    """Reads the chosen file or sheet link and returns the teams it found, so the organiser can see
+    the real data (and where to start) before anything is loaded or sent. Nothing is saved."""
+    upload = request.FILES.get("list_file")
+    link = request.POST.get("sheet_url", "").strip()
+    team_col = request.POST.get("team_col", "").strip()[:120]
+    email_col = request.POST.get("email_col", "").strip()[:120]
+    try:
+        if not upload:
+            if not link:
+                return JsonResponse({"error": "Choose a file or paste the Google Sheet link."})
+            upload = file_from_sheet_url(link, who="reg:%s" % request.user.pk)
+        teams, info = read_sheet(rows_from_upload(upload, team_col), team_col, email_col)
+    except (SheetError, RegistrationError) as exc:
+        return JsonResponse({"error": str(exc)})
+    except Exception:  # noqa: BLE001
+        return JsonResponse({"error": "We couldn't read that file. Use a Google Sheet link, an .xlsx file or a .csv file."})
+    if not teams:
+        return JsonResponse({"error": "No team with an email address was found yet."})
+    return JsonResponse({
+        "info": info, "total": len(teams), "last_row": teams[-1]["row"],
+        "teams": [{"row": t["row"], "team": t["team_name"], "leader": t["name"], "email": t["email"]} for t in teams[:2000]],
+    })
+
+
+@login_required
+@require_POST
 def registration_sync(request, campaign_id):
     campaign = get_object_or_404(UpdateCampaign, id=campaign_id, owner=request.user, kind="registration")
     up = request.FILES.get("list_file")
