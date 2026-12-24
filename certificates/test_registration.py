@@ -6,7 +6,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from certificates.models import UpdateCampaign
-from certificates.registration import fill_template, import_teams, teams_from_rows
+from certificates.registration import RegistrationError, fill_template, import_teams, read_sheet, teams_from_rows
 from certificates.update_utils import build_subject, build_update_body
 
 HEADER = ["Timestamp", "Team Name", "Team Leader Name", "Team Leader Email", "College", "Phone"]
@@ -35,7 +35,28 @@ class RegistrationTests(TestCase):
 
     def test_header_columns_found_in_any_order(self):
         t = teams_from_rows([["Email", "Phone", "Team name"], ["a@gmail.com", "1", "Aeromind"]])
-        self.assertEqual(t, [{"team_name": "Aeromind", "name": "", "email": "a@gmail.com"}])
+        self.assertEqual(t, [{"team_name": "Aeromind", "name": "", "email": "a@gmail.com", "row": 1}])
+
+    def test_leader_name_column_before_team_name_is_not_mistaken_for_the_team(self):
+        t = teams_from_rows([["Timestamp", "Team Leader Name", "Team Name *", "Team Leader Email"], ["1", "Asha Rao", "Aeromind", "a@gmail.com"]])
+        self.assertEqual((t[0]["team_name"], t[0]["name"]), ("Aeromind", "Asha Rao"))
+
+    def test_team_name_is_kept_exactly_as_typed(self):
+        t = teams_from_rows([["Team Name", "Email"], ["  Code   Ninjas_07 ", "a@gmail.com"]])
+        self.assertEqual(t[0]["team_name"], "Code Ninjas_07")
+
+    def test_heading_typed_by_the_organiser_wins(self):
+        rows = [["Team Name", "Name of your project", "Email"], ["Alpha", "Zebra", "a@gmail.com"]]
+        t, info = read_sheet(rows, team_hint="Name of your project")
+        self.assertEqual((t[0]["team_name"], info["team_col"]), ("Zebra", "Name of your project"))
+
+    def test_no_team_column_stops_with_the_headings_listed(self):
+        with self.assertRaises(RegistrationError) as ctx:
+            read_sheet([["Full name", "Email"], ["Asha", "a@gmail.com"]])
+        self.assertIn('"Full name"', str(ctx.exception))
+
+    def test_rows_without_a_team_name_are_skipped(self):
+        self.assertEqual(teams_from_rows([["Team Name", "Email"], ["", "a@gmail.com"]]), [])
 
     def test_new_teams_get_consecutive_ids_from_the_start_number(self):
         added, _ = import_teams(self.c, self.teams(row("Aeromind", "Asha", "a@gmail.com"), row("Byte Bandits", "Bhav", "b@gmail.com")))
@@ -79,6 +100,24 @@ class RegistrationTests(TestCase):
 
     def test_rows_without_a_valid_email_are_skipped(self):
         self.assertEqual(self.teams(row("NoMail", "N", "not-an-email")), [])
+
+    def test_teams_before_the_start_number_are_skipped_and_use_no_id(self):
+        self.c.start_from = 3          # registrations 1 and 2 were emailed by hand
+        self.c.save()
+        sheet = self.teams(row("One", "a", "a@gmail.com"), row("Two", "b", "b@gmail.com"), row("Three", "c", "c@gmail.com"), row("Four", "d", "d@gmail.com"))
+        added, _ = import_teams(self.c, sheet)
+        self.assertEqual([(r.team_name, r.team_id) for r in added], [("Three", "VAT-49"), ("Four", "VAT-50")])
+
+    def test_create_page_start_from_skips_earlier_rows(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        csv_data = "Team Name,Leader,Email\nOne,A,a@gmail.com\nTwo,B,b@gmail.com\nThree,C,c@gmail.com\n".encode()
+        r = self.client.post(reverse("registration_new"), {
+            "subject": "Hi {team_name}", "message": "ID {team_id}", "id_prefix": "vat", "start_number": "49", "start_from": "3",
+            "list_file": SimpleUploadedFile("reg.csv", csv_data, content_type="text/csv"),
+        })
+        self.assertEqual(r.status_code, 302)
+        c = UpdateCampaign.objects.exclude(pk=self.c.pk).get()
+        self.assertEqual([(x.team_name, x.team_id) for x in c.recipients.all()], [("Three", "VAT-49")])
 
     def test_create_page_loads_teams_from_a_csv_upload(self):
         from django.core.files.uploadedfile import SimpleUploadedFile

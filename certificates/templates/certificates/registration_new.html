@@ -18,7 +18,11 @@
   <input type="file" id="list_file" name="list_file" data-no-basket accept=".xlsx,.csv">
   <div class="help-text">An uploaded file is read once. Only a sheet link can be checked again later.</div>
 
-  <div class="reg-numbers">
+  <label for="start_from">Start from registration number</label>
+  <input type="number" id="start_from" name="start_from" value="{{ start_from }}" min="1" max="100000">
+  <div class="help-text">Already emailed the first teams by hand? Enter the number of the first team that still needs an email. For example, if you already emailed 40 teams, enter <b>41</b>. Registration 1 is the first team under the header row, which is row 2 of the sheet. Earlier teams are skipped and use up no Team ID.</div>
+
+  <div class="reg-numbers" style="margin-top:6px;">
     <div>
       <label for="id_prefix">Team ID prefix</label>
       <input type="text" id="id_prefix" name="id_prefix" value="{{ id_prefix }}" maxlength="12" placeholder="VAT" autocomplete="off" style="text-transform:uppercase;">
@@ -29,6 +33,15 @@
     </div>
   </div>
   <div class="help-text" id="id-example"></div>
+
+  <details class="design-swap"{% if team_col or email_col %} open{% endif %}>
+    <summary>Advanced: choose the columns yourself</summary>
+    <label for="team_col">Team name column heading</label>
+    <input type="text" id="team_col" name="team_col" value="{{ team_col }}" placeholder="Leave empty to find it automatically, or type e.g. Team Name" autocomplete="off">
+    <label for="email_col">Email column heading</label>
+    <input type="text" id="email_col" name="email_col" value="{{ email_col }}" placeholder="Leave empty to find it automatically, or type e.g. Team Leader Email" autocomplete="off">
+    <div class="help-text">Type the heading exactly as it appears in the first row of your sheet. After loading, Certify tells you which column it used for team names.</div>
+  </details>
 
   <label for="id_subject">Subject</label>
   <input type="text" id="id_subject" name="subject" maxlength="200" value="{{ subject }}" required>

@@ -147,6 +147,10 @@ class UpdateCampaign(models.Model):
     sheet_url = models.CharField(max_length=500, blank=True, default="")
     id_prefix = models.CharField(max_length=20, blank=True, default="")
     next_number = models.PositiveIntegerField(default=1, help_text="The number the next new team gets.")
+    team_col = models.CharField(max_length=120, blank=True, default="", help_text="Heading of the team name column. Blank = find it automatically.")
+    email_col = models.CharField(max_length=120, blank=True, default="")
+    columns_note = models.CharField(max_length=300, blank=True, default="")
+    start_from = models.PositiveIntegerField(default=1, help_text="Registrations before this number in the sheet are ignored (already emailed by hand).")
     auto_sync = models.BooleanField(default=False, help_text="Check the sheet by itself and email new teams.")
     sync_status = models.CharField(max_length=200, blank=True, default="")
 

@@ -17,7 +17,7 @@ from django.views.decorators.http import require_POST
 
 from .guest import is_guest
 from .models import UpdateAttachment, UpdateCampaign
-from .registration import RegistrationError, import_teams, rows_from_upload, sync_from_sheet, teams_from_rows
+from .registration import RegistrationError, import_teams, read_sheet, rows_from_upload, sync_from_sheet
 from .security import throttle
 from .sheet_import import SheetError, file_from_sheet_url
 from .update_utils import (
@@ -54,7 +54,7 @@ Organizing Team"""
 
 def _context(extra=None):
     ctx = {
-        "subject": DEFAULT_SUBJECT, "message": DEFAULT_MESSAGE, "id_prefix": "", "start_number": 1,
+        "subject": DEFAULT_SUBJECT, "message": DEFAULT_MESSAGE, "id_prefix": "", "start_number": 1, "start_from": 1, "team_col": "", "email_col": "",
         "max_attachments": MAX_ATTACHMENTS, "max_mb": MAX_TOTAL_ATTACHMENT_BYTES // (1024 * 1024),
     }
     ctx.update(extra or {})
@@ -78,10 +78,16 @@ def registration_new(request):
         start = max(1, min(int(request.POST.get("start_number") or 1), 999999))
     except ValueError:
         start = 1
+    try:
+        start_from = max(1, min(int(request.POST.get("start_from") or 1), 100000))
+    except ValueError:
+        start_from = 1
+    team_col = request.POST.get("team_col", "").strip()[:120]
+    email_col = request.POST.get("email_col", "").strip()[:120]
     sheet_link = request.POST.get("sheet_url", "").strip()
     list_file = request.FILES.get("list_file")
     attach_files = [f for f in request.FILES.getlist("attachments") if f and f.name]
-    ctx = _context({"subject": subject, "message": message, "id_prefix": prefix, "start_number": start, "sheet_url": sheet_link,
+    ctx = _context({"subject": subject, "message": message, "id_prefix": prefix, "start_number": start, "start_from": start_from, "team_col": team_col, "email_col": email_col, "sheet_url": sheet_link,
                     "auto_sync": request.POST.get("auto_sync") == "on"})
 
     errors = []
@@ -104,13 +110,15 @@ def registration_new(request):
     if not errors:
         try:
             upload = list_file or file_from_sheet_url(sheet_link, who="reg:%s" % request.user.pk)
-            teams = teams_from_rows(rows_from_upload(upload))
+            teams, info = read_sheet(rows_from_upload(upload), team_col, email_col)
         except (SheetError, RegistrationError) as exc:
             errors.append(str(exc))
         except Exception:  # noqa: BLE001
             errors.append("We couldn't read that file. Use a Google Sheet link, an .xlsx file or a .csv file.")
         else:
-            if not teams:
+            if teams and not [t for t in teams if t["row"] >= start_from]:
+                errors.append(f"The sheet has {max(t['row'] for t in teams)} registration(s), so nothing is left after number {start_from - 1}. Lower \"Start from registration number\", or wait for new registrations.")
+            elif not teams:
                 errors.append("No team with an email address was found yet. Check that the sheet has a team column and an email column, with the answers below the header row.")
 
     if errors:
@@ -120,7 +128,8 @@ def registration_new(request):
 
     campaign = UpdateCampaign.objects.create(
         owner=request.user, subject=subject, message=message, kind="registration",
-        sheet_url=sheet_link if not list_file else "", id_prefix=prefix, next_number=start,
+        sheet_url=sheet_link if not list_file else "", id_prefix=prefix, next_number=start, start_from=start_from, team_col=team_col, email_col=email_col,
+        columns_note=('Team name from the column "%s", email from "%s".' % (info["team_col"], info["email_col"]))[:300],
         auto_sync=bool(sheet_link and not list_file and request.POST.get("auto_sync") == "on"),
     )
     for f in attach_files:
@@ -131,7 +140,8 @@ def registration_new(request):
     added, skipped = import_teams(campaign, teams)
     first = added[0].team_id if added else ""
     last = added[-1].team_id if added else ""
-    messages.success(request, f"Loaded {len(added)} team(s)" + (f", {first} to {last}" if added else "") + ". Check the preview below, then press send.")
+    first_name = added[0].team_name if added else ""
+    messages.success(request, f"Loaded {len(added)} team(s)" + (f", {first} to {last}" if added else "") + f'. Team names are read from the "{info["team_col"]}" column' + (f', the first one is "{first_name}"' if first_name else "") + ". Check the preview below, then press send.")
     return redirect("update_detail", campaign_id=campaign.id)
 
 
@@ -142,7 +152,8 @@ def registration_sync(request, campaign_id):
     up = request.FILES.get("list_file")
     try:
         if up:
-            added, skipped = import_teams(campaign, teams_from_rows(rows_from_upload(up)))
+            teams, info = read_sheet(rows_from_upload(up), campaign.team_col, campaign.email_col)
+            added, skipped = import_teams(campaign, teams)
         else:
             added, skipped = sync_from_sheet(campaign)
     except RegistrationError as exc:
@@ -161,6 +172,12 @@ def registration_settings(request, campaign_id):
     """Save the sheet link and switch the automatic check on or off."""
     campaign = get_object_or_404(UpdateCampaign, id=campaign_id, owner=request.user, kind="registration")
     link = request.POST.get("sheet_url", "").strip()
+    try:
+        campaign.start_from = max(1, min(int(request.POST.get("start_from") or campaign.start_from), 100000))
+    except ValueError:
+        pass
+    campaign.team_col = request.POST.get("team_col", campaign.team_col).strip()[:120]
+    campaign.email_col = request.POST.get("email_col", campaign.email_col).strip()[:120]
     if link and link != campaign.sheet_url:
         try:
             from .sheet_import import export_url
@@ -176,7 +193,7 @@ def registration_settings(request, campaign_id):
         return redirect("update_detail", campaign_id=campaign.id)
     campaign.auto_sync = want_auto
     campaign.sync_status = "Waiting for the next check." if want_auto else ""
-    campaign.save(update_fields=["sheet_url", "auto_sync", "sync_status"])
+    campaign.save(update_fields=["sheet_url", "auto_sync", "sync_status", "start_from", "team_col", "email_col"])
     if want_auto and not os.environ.get("CRON_SECRET"):
         messages.error(request, "The scheduled link isn't set up yet (CRON_SECRET is missing on the server), so nothing will run by itself.")
     else:

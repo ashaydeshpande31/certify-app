@@ -200,11 +200,18 @@
 {% if campaign.kind == "registration" %}
 <section class="form-card" style="margin-bottom:24px; max-width:none;" aria-labelledby="reg-title">
   <h3 id="reg-title" style="margin:0 0 4px;font-size:1rem;">New registrations</h3>
-  <p class="muted" style="margin:0 0 10px;">Next Team ID: <b style="color:var(--text-hi);">{% if campaign.id_prefix %}{{ campaign.id_prefix }}-{% endif %}{{ campaign.next_number }}</b>. New teams get the next number as soon as they are found. A team already on this list never gets a second ID, and numbers are never reused.</p>
+  <p class="muted" style="margin:0 0 10px;">Next Team ID: <b style="color:var(--text-hi);">{% if campaign.id_prefix %}{{ campaign.id_prefix }}-{% endif %}{{ campaign.next_number }}</b>. New teams get the next number as soon as they are found. A team already on this list never gets a second ID, and numbers are never reused.{% if campaign.start_from > 1 %} Registrations 1 to {{ campaign.start_from|add:"-1" }} in the sheet are ignored (emailed earlier).{% endif %}</p>
+  {% if campaign.columns_note %}<p class="muted" style="margin:0 0 10px;font-size:.85rem;">{{ campaign.columns_note }}</p>{% endif %}
   <form method="post" action="{% url 'registration_settings' campaign.id %}" class="reg-row">
     {% csrf_token %}
     <input type="url" name="sheet_url" value="{{ campaign.sheet_url }}" placeholder="Google Sheet link with the registrations" aria-label="Google Sheet link" inputmode="url">
+    <input type="number" name="start_from" value="{{ campaign.start_from }}" min="1" max="100000" aria-label="Start from registration number" title="Start from registration number" style="flex:0 0 110px;">
     <label class="reg-auto" style="margin:0;"><input type="checkbox" name="auto_sync" {% if campaign.auto_sync %}checked{% endif %}> <span>Check by itself</span></label>
+    <details class="design-swap" style="flex:1 1 100%;margin:0;">
+      <summary>Columns</summary>
+      <input type="text" name="team_col" value="{{ campaign.team_col }}" placeholder="Team name column heading (empty = automatic)" aria-label="Team name column heading">
+      <input type="text" name="email_col" value="{{ campaign.email_col }}" placeholder="Email column heading (empty = automatic)" aria-label="Email column heading" style="margin-top:8px;">
+    </details>
     <button type="submit" class="btn btn-sm btn-ghost">Save</button>
   </form>
   <div class="form-actions" style="margin-top:12px;">

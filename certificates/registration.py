@@ -51,48 +51,83 @@ def rows_from_upload(upload):
     raise RegistrationError("Use a Google Sheet link, an Excel (.xlsx) file or a CSV file for registrations.")
 
 
-def _find_columns(header):
-    """Pick the team, leader-name and email columns from the header row (any order, any wording)."""
-    low = [h.lower() for h in header]
+def _norm(text):
+    return " ".join(re.sub(r"[^a-z0-9 ]", " ", (text or "").lower()).split())
+
+
+_TEAM_EXACT = {"team name", "name of team", "name of the team", "team", "teamname", "your team name", "name of your team",
+               "group name", "team title", "team name of the team"}
+_NOT_THE_TEAM = {"leader", "lead", "member", "members", "captain", "participant", "contact", "college", "email", "mail",
+                 "phone", "mobile", "id", "size", "count", "number", "roll", "year", "branch", "department", "whatsapp"}
+
+
+def _find_columns(header, team_hint="", email_hint=""):
+    """Pick the team, leader-name and email columns from the header row (any order, any wording).
+    A heading typed by the organiser (a hint) always wins over the automatic guess."""
+    low = [_norm(h) for h in header]
 
     def first(pred):
         for i, h in enumerate(low):
-            if pred(h):
+            if h and pred(h):
                 return i
         return None
 
-    team = first(lambda h: "team" in h and "name" in h)
-    if team is None:
-        team = first(lambda h: h.strip() in ("team", "team name", "teamname"))
-    if team is None:
-        team = first(lambda h: "team" in h and not any(w in h for w in ("id", "size", "member", "count", "number", "mail", "phone")))
-    email = first(lambda h: "mail" in h and "leader" in h)
-    if email is None:
-        email = first(lambda h: "mail" in h and "member" not in h)
-    if email is None:
-        email = first(lambda h: "mail" in h)
-    name = first(lambda h: "leader" in h and "name" in h)
+    def by_hint(hint):
+        want = _norm(hint)
+        if not want:
+            return None
+        hit = first(lambda h: h == want)
+        return hit if hit is not None else first(lambda h: want in h)
+
+    team = by_hint(team_hint)
+    if team is None and not _norm(team_hint):
+        team = first(lambda h: h in _TEAM_EXACT)
+        if team is None:
+            team = first(lambda h: "team" in h.split() and "name" in h.split() and not (set(h.split()) & _NOT_THE_TEAM))
+        if team is None:
+            team = first(lambda h: "team" in h.split() and not (set(h.split()) & _NOT_THE_TEAM))
+    email = by_hint(email_hint)
+    if email is None and not _norm(email_hint):
+        email = first(lambda h: "mail" in h and "leader" in h)
+        if email is None:
+            email = first(lambda h: "mail" in h and "member" not in h)
+        if email is None:
+            email = first(lambda h: "mail" in h)
+    name = first(lambda h: "leader" in h and "name" in h and "mail" not in h)
     if name is None:
-        name = first(lambda h: h.strip() in ("name", "full name", "your name", "participant name"))
+        name = first(lambda h: h in ("name", "full name", "your name", "participant name"))
     return team, name, email
 
 
-def teams_from_rows(rows):
-    """[{'team_name','name','email'}] in sheet order. Rows without a valid email are skipped."""
+def read_sheet(rows, team_hint="", email_hint=""):
+    """Read the registrations. Returns (teams, info). The team name comes only from the team-name
+    column; if that column can't be found this stops with a clear message instead of guessing.
+    teams: [{'team_name','name','email','row'}] in sheet order; rows without a valid email are skipped."""
     table = [r for r in rows if any((c or "").strip() for c in r)]
     if not table:
-        return []
-    team_col, name_col, email_col = _find_columns(table[0])
-    has_header = email_col is not None or team_col is not None
-    data = table[1:] if has_header else table
-    if email_col is None:     # no header says "email": use the column that holds the most addresses
-        width = max(len(r) for r in data) if data else 0
+        raise RegistrationError("That sheet is empty.")
+    header = table[0]
+    team_col, name_col, email_col = _find_columns(header, team_hint, email_hint)
+    shown = ", ".join('"%s"' % h.strip() for h in header if (h or "").strip()) or "(none)"
+    if team_col is None:
+        if _norm(team_hint):
+            raise RegistrationError(f'There is no column headed "{team_hint.strip()}" in the sheet. The headings are: {shown}.')
+        raise RegistrationError(
+            "Couldn't find the team name column. Its heading should say something like \"Team Name\". "
+            f"The headings in the sheet are: {shown}. Rename the heading in the sheet, or type it exactly under "
+            "\"Team name column\" (advanced)."
+        )
+    data = table[1:]
+    if email_col is None:     # no heading says "email": use the column that holds the most addresses
+        width = max((len(r) for r in data), default=0)
         counts = [sum(1 for r in data if i < len(r) and _EMAIL_RE.search(r[i])) for i in range(width)]
         if not counts or max(counts) == 0:
-            return []
+            raise RegistrationError(f"Couldn't find an email column. The headings in the sheet are: {shown}.")
         email_col = counts.index(max(counts))
+    elif _norm(email_hint) and email_col is None:
+        raise RegistrationError(f'There is no column headed "{email_hint.strip()}" in the sheet. The headings are: {shown}.')
     out = []
-    for r in data:
+    for pos, r in enumerate(data, start=1):          # pos 1 = the first registration (row 2 of the sheet)
         cell = r[email_col] if email_col < len(r) else ""
         m = _EMAIL_RE.search(cell)
         if not m:
@@ -102,10 +137,17 @@ def teams_from_rows(rows):
             validate_email(email)
         except ValidationError:
             continue
-        team = tidy_team(r[team_col]) if team_col is not None and team_col < len(r) else ""
+        team = tidy_team(r[team_col]) if team_col < len(r) else ""
+        if not team:                       # a row with no team name can't get a Team ID that means anything
+            continue
         leader = tidy_name(r[name_col]) if name_col is not None and name_col < len(r) else ""
-        out.append({"team_name": team, "name": leader, "email": email})
-    return out
+        out.append({"team_name": team, "name": leader, "email": email, "row": pos})
+    info = {"team_col": header[team_col].strip(), "email_col": (header[email_col].strip() if email_col < len(header) else "")}
+    return out, info
+
+
+def teams_from_rows(rows, team_hint="", email_hint=""):
+    return read_sheet(rows, team_hint, email_hint)[0]
 
 
 def tidy_team(text):
@@ -131,6 +173,8 @@ def import_teams(campaign, teams):
             removed = {e.lower() for e in c.deleted_entries.values_list("email", flat=True)}
             number = c.next_number
             for t in teams:
+                if t.get("row", 0) < c.start_from:          # emailed by hand before: not touched, no number used
+                    continue
                 key = _key(t["email"], t["team_name"])
                 if key in have or t["email"].lower() in removed:
                     skipped += 1
@@ -164,7 +208,7 @@ def sync_from_sheet(campaign):
         upload = file_from_sheet_url(campaign.sheet_url, who="reg:%s" % campaign.owner_id)
     except SheetError as exc:
         raise RegistrationError(str(exc))
-    teams = teams_from_rows(rows_from_upload(upload))
+    teams, _ = read_sheet(rows_from_upload(upload), campaign.team_col, campaign.email_col)
     if not teams:
         raise RegistrationError("No team with an email address was found in that sheet yet.")
     return import_teams(campaign, teams)
