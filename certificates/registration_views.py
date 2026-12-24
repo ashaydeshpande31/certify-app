@@ -225,7 +225,7 @@ def registration_settings(request, campaign_id):
     if want_auto and not os.environ.get("CRON_SECRET"):
         messages.error(request, "The scheduled link isn't set up yet (CRON_SECRET is missing on the server), so nothing will run by itself.")
     else:
-        messages.success(request, "The automatic check is on." if want_auto else "The automatic check is off.")
+        messages.success(request, "Automatic sending is on." if want_auto else "Automatic sending is off.")
     return redirect("update_detail", campaign_id=campaign.id)
 
 

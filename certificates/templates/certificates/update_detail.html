@@ -206,7 +206,7 @@
     {% csrf_token %}
     <input type="url" name="sheet_url" value="{{ campaign.sheet_url }}" placeholder="Google Sheet link with the registrations" aria-label="Google Sheet link" inputmode="url">
     <input type="number" name="start_from" value="{{ campaign.start_from }}" min="1" max="100000" aria-label="Start from registration number" title="Start from registration number" style="flex:0 0 110px;">
-    <label class="reg-auto" style="margin:0;"><input type="checkbox" name="auto_sync" {% if campaign.auto_sync %}checked{% endif %}> <span>Check by itself</span></label>
+    <label class="reg-auto" style="margin:0;"><input type="checkbox" name="auto_sync" {% if campaign.auto_sync %}checked{% endif %}> <span>Send automatically</span></label>
     <details class="design-swap" style="flex:1 1 100%;margin:0;">
       <summary>Columns</summary>
       <input type="text" name="team_col" value="{{ campaign.team_col }}" placeholder="Team name column heading (empty = automatic)" aria-label="Team name column heading">
@@ -222,9 +222,22 @@
     </form>
   </div>
   {% if campaign.auto_sync %}
-    <p class="muted" style="margin:10px 0 0;font-size:.85rem;">Automatic check is on{% if campaign.sync_status %}: {{ campaign.sync_status }}{% endif %}{% if not cron_ready %} <b>(Not running: CRON_SECRET is not set on the server.)</b>{% endif %}</p>
-    <p class="muted" style="margin:4px 0 0;font-size:.8rem;">Set up once on cron-job.org: call <code>/cron/registrations/?key=YOUR_CRON_SECRET</code> on this site every 10 minutes.</p>
+    <p class="muted" style="margin:10px 0 0;font-size:.85rem;">Automatic sending is on{% if campaign.sync_status %}: {{ campaign.sync_status }}{% endif %}{% if not cron_ready %} <b>(Not running: CRON_SECRET is not set on the server.)</b>{% endif %}</p>
   {% endif %}
+  <details class="design-swap" style="margin-top:12px;"{% if campaign.auto_sync %} open{% endif %}>
+    <summary>Send the moment someone registers (set up once)</summary>
+    <p class="muted" style="margin:8px 0;font-size:.88rem;">Google can tell Certify the instant a new registration arrives, so the email goes out within a few seconds. Set this up once:</p>
+    <ol class="muted" style="margin:0 0 10px 18px;padding:0;font-size:.88rem;line-height:1.6;">
+      <li>Open the Google Sheet that collects the registrations, then <b>Extensions → Apps Script</b>.</li>
+      <li>Delete what is there and paste the code below. Replace <code>YOUR_CRON_SECRET</code> with your real secret.</li>
+      <li>Click the clock icon (<b>Triggers</b>) → <b>Add Trigger</b>: function <b>onFormSubmit</b>, event source <b>From spreadsheet</b>, event type <b>On form submit</b> → Save, then allow access.</li>
+    </ol>
+    <pre class="reg-preview" style="font-size:.8rem;">function onFormSubmit(e) {
+  UrlFetchApp.fetch("{{ cron_url }}?key=YOUR_CRON_SECRET", {muteHttpExceptions: true});
+}</pre>
+    <p class="muted" style="margin:10px 0 0;font-size:.85rem;">Using Tally? In Tally open <b>Integrations → Webhooks</b> and paste <code>{{ cron_url }}?key=YOUR_CRON_SECRET</code>.</p>
+    <p class="muted" style="margin:6px 0 0;font-size:.85rem;">As a backup, also keep a cron-job.org job on the same address running <b>every 1 minute</b>. It catches anything the instant call missed. Keep the secret private. Don't share the Apps Script with anyone.</p>
+  </details>
 </section>
 
 <div class="form-card" style="margin-bottom:24px; max-width:none;">

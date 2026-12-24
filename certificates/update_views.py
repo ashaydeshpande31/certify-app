@@ -254,7 +254,10 @@ def update_detail(request, campaign_id):
             campaign=campaign, name="Aeromind", team_name="Aeromind",
             team_id=(campaign.id_prefix + "-" if campaign.id_prefix else "") + str(campaign.next_number),
         )
-        preview = {"preview_team": sample.team_name or sample.name, "preview_subject": build_subject(campaign, sample),
+        cron_url = request.build_absolute_uri(reverse("cron_registrations"))
+        if cron_url.startswith("http://") and not any(h in cron_url for h in ("127.0.0.1", "localhost")):
+            cron_url = "https://" + cron_url[len("http://"):]          # behind Render's proxy the address is always https
+        preview = {"cron_url": cron_url, "preview_team": sample.team_name or sample.name, "preview_subject": build_subject(campaign, sample),
                    "preview_body": build_update_body(campaign, sample)}
     return render(
         request,

@@ -60,7 +60,7 @@
   <label for="id_attachments">Attachment <span class="muted">(optional)</span></label>
   <input type="file" id="id_attachments" name="attachments" data-no-basket multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt">
 
-  <label class="reg-auto"><input type="checkbox" name="auto_sync" {% if auto_sync %}checked{% endif %}> <span>Check the sheet by itself and email new teams <span class="muted">(about every 10 minutes, needs a sheet link)</span></span></label>
+  <label class="reg-auto"><input type="checkbox" name="auto_sync" {% if auto_sync %}checked{% endif %}> <span>Email new teams automatically <span class="muted">(needs a sheet link. After loading you get a one-time setup so it sends the moment someone registers.)</span></span></label>
 
   <div class="form-actions">
     <button type="submit" class="btn btn-primary">Load teams →</button>

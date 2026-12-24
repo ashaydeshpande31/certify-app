@@ -168,3 +168,20 @@ class RegistrationTests(TestCase):
         from django.core.files.uploadedfile import SimpleUploadedFile
         r = self.client.post(reverse("registration_preview"), {"list_file": SimpleUploadedFile("reg.csv", b"Name,Email\nA,a@gmail.com\n")})
         self.assertIn("team name", r.json()["error"].lower())
+
+    def test_instant_call_checks_the_sheet_and_sends(self):
+        import os
+        from unittest import mock
+        self.c.auto_sync = True
+        self.c.sheet_url = "https://docs.google.com/spreadsheets/d/" + "a" * 30
+        self.c.save()
+        with mock.patch.dict(os.environ, {"CRON_SECRET": "s3cret"}), \
+             mock.patch("certificates.registration_views.sync_from_sheet", return_value=([object()], 0)) as sync, \
+             mock.patch("certificates.registration_views.send_update_batch", return_value={"sent": 1, "failed": 0, "remaining": 0, "stop": False, "error": ""}) as send:
+            ok = self.client.post(reverse("cron_registrations") + "?key=s3cret")      # a webhook such as Tally's sends POST
+            bad = self.client.get(reverse("cron_registrations") + "?key=wrong")
+        self.assertEqual(bad.status_code, 403)
+        self.assertEqual(ok.json()["lists"][0]["new"], 1)
+        self.assertEqual(ok.json()["lists"][0]["sent"], 1)
+        sync.assert_called_once()
+        send.assert_called_once()
