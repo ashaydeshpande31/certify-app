@@ -1106,10 +1106,10 @@ html, body { max-width: 100%; overflow-x: clip; }
   .topnav a.is-active svg { stroke: var(--accent-soft); }
 }
 
-.addlist-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.addlist-form input[type="file"] { flex: 1 1 220px; min-width: 0; }
-.addlist-form input[type="url"] { flex: 1 1 240px; min-width: 0; }
-@media (max-width: 720px) { .addlist-form .btn { width: 100%; } }
+.addlist-form, .reg-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.addlist-form input[type="file"], .reg-row input[type="file"] { flex: 1 1 220px; min-width: 0; }
+.addlist-form input[type="url"], .reg-row input[type="url"] { flex: 1 1 240px; min-width: 0; }
+@media (max-width: 720px) { .addlist-form .btn, .reg-row .btn { width: 100%; } }
 
 /* steady header while pages change: fixed counter width, smooth page-to-page fade, header stays put */
 .quota-pill { min-width: 128px; justify-content: center; }
@@ -1195,7 +1195,7 @@ input[type=file]::file-selector-button {
   background: var(--ink-700); color: var(--text-hi); font: inherit; font-weight: 600; cursor: pointer;
 }
 input[type=file]::file-selector-button:hover { border-color: var(--accent-soft); color: var(--accent-soft); }
-.addlist-form input[type=file], .design-swap input[type=file], .extra-card input[type=file] {
+.addlist-form input[type=file], .reg-row input[type=file], .design-swap input[type=file], .extra-card input[type=file] {
   background: var(--ink-700); border: 1px dashed var(--ink-border); border-radius: var(--radius-sm); padding: 8px;
 }
 select { cursor: pointer; }
@@ -1272,8 +1272,8 @@ body:has(.tbl-students) .page > .form-card, body:has(.tbl-updates) .page > .form
   .btn { min-height: 44px; }
   .btn-sm { min-height: 40px; }
   input[type=text], input[type=email], input[type=number], input[type=search], input[type=url], select, textarea { min-height: 44px; }
-  .addlist-form input[type=file] { width: 100%; flex-basis: 100%; }
-  .addlist-form input[type=url] { flex-basis: 100%; }
+  .addlist-form input[type=file], .reg-row input[type=file] { width: 100%; flex-basis: 100%; }
+  .addlist-form input[type=url], .reg-row input[type=url] { flex-basis: 100%; }
   .page { padding-left: 16px; padding-right: 16px; }
   .topbar { padding-left: 12px; padding-right: 12px; }
 }
@@ -1354,3 +1354,12 @@ body h1, body h2, body h3, body h4 { font-weight: 400; }
 .color-panel[hidden] { display: none; }
 .color-panel .swatches { gap: 10px; margin-top: 0; }
 .color-panel .color-custom { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ink-border); }
+
+/* registration emails */
+.reg-numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.reg-auto { display: flex; align-items: flex-start; gap: 10px; font-size: .9rem; font-weight: 500; margin-top: 20px; }
+.reg-auto input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--accent); }
+.team-badge { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-family: var(--mono); font-size: .75rem; color: var(--accent-soft); background: var(--accent-wash); border: 1px solid var(--ink-border); vertical-align: middle; white-space: nowrap; }
+.reg-tag { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; font-size: .75rem; font-weight: 500; color: var(--accent-soft); background: var(--accent-wash); vertical-align: middle; }
+.reg-preview { white-space: pre-wrap; word-wrap: break-word; font-family: inherit; font-size: .95rem; background: var(--ink-700); border: 1px solid var(--ink-border); border-radius: 10px; padding: 16px; margin: 0; }
+@media (max-width: 520px) { .reg-numbers { grid-template-columns: 1fr; } }

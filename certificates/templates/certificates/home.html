@@ -14,6 +14,7 @@
       {% if user.is_authenticated %}
         <a href="{% url 'create_event' %}" class="btn btn-primary">Send certificates</a>
         <a href="{% url 'update_create' %}" class="btn btn-ghost">Send updates</a>
+        <a href="{% url 'registration_new' %}" class="btn btn-ghost">Registration emails</a>
       {% else %}
         <a href="/accounts/google/login/?process=login" class="btn btn-primary">Sign in with Google</a>
         <form method="post" action="{% url 'try_demo' %}" style="display:inline;">{% csrf_token %}<button type="submit" class="btn btn-ghost">Try it without signing in</button></form>
@@ -136,10 +137,10 @@
   {% for campaign in update_campaigns %}
   <div class="event-card mail-card">
     <a href="{% url 'update_detail' campaign.id %}" style="display:block;color:inherit;text-decoration:none;">
-      <h3>{{ campaign.subject }}</h3>
-      <span class="muted">{{ campaign.created_at|date:"j M Y" }}</span>
+      <h3>{% if campaign.kind == "registration" %}Registration emails{% else %}{{ campaign.subject }}{% endif %}</h3>
+      <span class="muted">{{ campaign.created_at|date:"j M Y" }}{% if campaign.kind == "registration" %} · {{ campaign.subject }}{% endif %}</span>
       <div class="event-stats">
-        <span><b>{{ campaign.n_total }}</b> people</span>
+        <span><b>{{ campaign.n_total }}</b> {% if campaign.kind == "registration" %}teams{% else %}people{% endif %}</span>
         <span><b>{{ campaign.n_sent }}</b> sent</span>
       </div>
       {% if campaign.n_pending %}

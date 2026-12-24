@@ -246,10 +246,21 @@ def update_detail(request, campaign_id):
             "days_left": extra_days + (1 if room_now else 0),
             "finish_at": first_free + timedelta(hours=24 * max(extra_days - (1 if next_at else 0), 0)),
         }
+    preview = {}
+    if campaign.kind == "registration":
+        from .update_utils import build_subject, build_update_body
+
+        sample = next((x for x in rows if x.team_id), None) or UpdateRecipient(
+            campaign=campaign, name="Aeromind", team_name="Aeromind",
+            team_id=(campaign.id_prefix + "-" if campaign.id_prefix else "") + str(campaign.next_number),
+        )
+        preview = {"preview_team": sample.team_name or sample.name, "preview_subject": build_subject(campaign, sample),
+                   "preview_body": build_update_body(campaign, sample)}
     return render(
         request,
         "certificates/update_detail.html",
         {
+            **preview,
             "plan": plan,
             "report": report,
             "typos": typos,
@@ -427,6 +438,7 @@ def update_delete_recipient(request, campaign_id, recipient_id):
     label = r.email
     DeletedEntry.objects.create(
         campaign=campaign, name=r.name, email=r.email, status=r.status, error_message=r.error_message,
+        team_name=r.team_name, team_id=r.team_id,
     )
     r.delete()
     messages.success(request, f"Removed {label}. You can bring them back from the Deleted box below the list.")
@@ -445,6 +457,7 @@ def update_restore_recipient(request, campaign_id, entry_id):
     UpdateRecipient.objects.create(
         campaign=campaign, name=entry.name, email=entry.email,
         status=("pending" if entry.status == "sending" else entry.status), error_message=entry.error_message,
+        team_name=entry.team_name, team_id=entry.team_id,
     )
     entry.delete()
     messages.success(request, f"Added {entry.email} back to the list.")

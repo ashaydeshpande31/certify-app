@@ -6,9 +6,9 @@
 <div class="toolbar">
   <div>
     <div class="section-head" style="margin-bottom:4px;">
-      <h2>{{ campaign.subject }}</h2>
+      <h2>{% if campaign.kind == "registration" %}Registration emails <span class="reg-tag">{{ total }} teams</span>{% else %}{{ campaign.subject }}{% endif %}</h2>
     </div>
-    <span class="muted" id="summary-line">{{ total }} people · {{ sent_count }} sent · {{ pending_count }} to send{% if failed_count %} · {{ failed_count }} failed{% endif %}</span>
+    <span class="muted" id="summary-line">{{ total }} {% if campaign.kind == "registration" %}teams{% else %}people{% endif %} · {{ sent_count }} sent · {{ pending_count }} to send{% if failed_count %} · {{ failed_count }} failed{% endif %}</span>
   </div>
   <div class="toolbar-actions">
     <button type="button" class="btn btn-ghost" data-check-kind="update" data-check-id="{{ campaign.id }}" data-check-title="{{ campaign.subject }}">Check who got it</button>
@@ -197,6 +197,37 @@
   </div>
 </form>
 
+{% if campaign.kind == "registration" %}
+<section class="form-card" style="margin-bottom:24px; max-width:none;" aria-labelledby="reg-title">
+  <h3 id="reg-title" style="margin:0 0 4px;font-size:1rem;">New registrations</h3>
+  <p class="muted" style="margin:0 0 10px;">Next Team ID: <b style="color:var(--text-hi);">{% if campaign.id_prefix %}{{ campaign.id_prefix }}-{% endif %}{{ campaign.next_number }}</b>. New teams get the next number as soon as they are found. A team already on this list never gets a second ID, and numbers are never reused.</p>
+  <form method="post" action="{% url 'registration_settings' campaign.id %}" class="reg-row">
+    {% csrf_token %}
+    <input type="url" name="sheet_url" value="{{ campaign.sheet_url }}" placeholder="Google Sheet link with the registrations" aria-label="Google Sheet link" inputmode="url">
+    <label class="reg-auto" style="margin:0;"><input type="checkbox" name="auto_sync" {% if campaign.auto_sync %}checked{% endif %}> <span>Check by itself</span></label>
+    <button type="submit" class="btn btn-sm btn-ghost">Save</button>
+  </form>
+  <div class="form-actions" style="margin-top:12px;">
+    <form method="post" action="{% url 'registration_sync' campaign.id %}" enctype="multipart/form-data" class="reg-row" id="reg-sync-form">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm btn-primary" {% if not campaign.sheet_url %}title="Or choose a file on the right"{% endif %}>Check for new teams now</button>
+      <input type="file" name="list_file" data-no-basket accept=".xlsx,.csv" aria-label="Or an updated file (.xlsx or .csv)">
+    </form>
+  </div>
+  {% if campaign.auto_sync %}
+    <p class="muted" style="margin:10px 0 0;font-size:.85rem;">Automatic check is on{% if campaign.sync_status %}: {{ campaign.sync_status }}{% endif %}{% if not cron_ready %} <b>(Not running: CRON_SECRET is not set on the server.)</b>{% endif %}</p>
+    <p class="muted" style="margin:4px 0 0;font-size:.8rem;">Set up once on cron-job.org: call <code>/cron/registrations/?key=YOUR_CRON_SECRET</code> on this site every 10 minutes.</p>
+  {% endif %}
+</section>
+
+<div class="form-card" style="margin-bottom:24px; max-width:none;">
+  <label style="margin-top:0;">Preview{% if preview_team %} <span class="muted">(as {{ preview_team }})</span>{% endif %}</label>
+  <div class="muted" style="margin-bottom:6px;">Subject: <b style="color:var(--text-hi);">{{ preview_subject }}</b></div>
+  <pre class="reg-preview">{{ preview_body }}</pre>
+</div>
+{% endif %}
+
+{% if campaign.kind != "registration" %}
 <section class="form-card addlist-card" style="margin-bottom:24px; max-width:none;" aria-labelledby="addlist-title">
   <h3 id="addlist-title" style="margin:0 0 4px;font-size:1rem;">Add late sign-ups</h3>
   <p class="muted" style="margin:0 0 10px;">Choose the updated file or paste the sheet link: new people are added by themselves. Only people who are <b>not on this list yet</b> are added. Everyone already here, sent or not, is skipped, so nobody gets a second message.</p>
@@ -224,13 +255,14 @@
     <button type="submit" class="btn btn-ghost btn-sm">Add</button>
   </div>
 </form>
+{% endif %}
 
 <div class="table-card">
   <table class="tbl-updates">
     <thead>
       <tr>
         <th scope="col">#</th>
-        <th scope="col">Name</th>
+        <th scope="col">{% if campaign.kind == "registration" %}Team{% else %}Name{% endif %}</th>
         <th scope="col">Email</th>
         <th scope="col">Status</th>
         <th scope="col"><span class="sr-only">Actions</span></th>
@@ -240,7 +272,7 @@
       {% for r in recipients %}
       <tr id="r-view-{{ r.id }}">
         <td class="cell-sno muted">{{ forloop.counter }}</td>
-        <td class="cell-name">{{ r.name }}</td>
+        <td class="cell-name">{% if campaign.kind == "registration" %}{{ r.team_name|default:r.name }} <span class="team-badge">{{ r.team_id }}</span>{% if r.name and r.name != r.team_name %}<div class="muted" style="font-size:.8rem;">{{ r.name }}</div>{% endif %}{% else %}{{ r.name }}{% endif %}</td>
         <td class="cell-email">{{ r.email }}</td>
         <td>
           {% if r.status == "sent" %}
@@ -494,6 +526,16 @@ function toggleRecipientEdit(id) {
   });
 })();
 </script>
+{% if campaign.kind == "registration" %}
+<script>
+(function () {
+  const f = document.getElementById('reg-sync-form');
+  if (!f) return;
+  const file = f.querySelector('input[type="file"]');
+  file.addEventListener('change', function () { if (file.files.length) f.submit(); });   // an updated file is read as soon as it is chosen
+})();
+</script>
+{% else %}
 <script src="{% static 'certificates/js/photo_list.js' %}"></script>
 <script>
 (function () {
@@ -531,4 +573,5 @@ function toggleRecipientEdit(id) {
   }
 })();
 </script>
+{% endif %}
 {% endblock %}

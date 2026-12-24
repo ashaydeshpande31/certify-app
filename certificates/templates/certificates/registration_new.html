@@ -1,0 +1,64 @@
+{% extends "certificates/base.html" %}
+{% load static %}
+{% block title %}Registration emails{% endblock %}
+{% block content %}
+
+<div class="section-head">
+  <h2>Registration emails</h2>
+</div>
+
+<form class="form-card" method="post" enctype="multipart/form-data" id="reg-form">
+  {% csrf_token %}
+
+  <label for="sheet_url">Registrations sheet <span class="muted">(Google Sheet link)</span></label>
+  <input type="url" id="sheet_url" name="sheet_url" value="{{ sheet_url }}" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="off" inputmode="url">
+  <div class="help-text">In the sheet click <b>Share</b>, set <b>General access</b> to <b>Anyone with the link</b> (Viewer), then paste the link. Using Tally? Send its responses to a Google Sheet, or upload the exported file below. The sheet needs a <b>team name</b> column and an <b>email</b> column. Everything else is ignored.</div>
+
+  <label for="list_file">Or upload the file <span class="muted">(.xlsx or .csv)</span></label>
+  <input type="file" id="list_file" name="list_file" data-no-basket accept=".xlsx,.csv">
+  <div class="help-text">An uploaded file is read once. Only a sheet link can be checked again later.</div>
+
+  <div class="reg-numbers">
+    <div>
+      <label for="id_prefix">Team ID prefix</label>
+      <input type="text" id="id_prefix" name="id_prefix" value="{{ id_prefix }}" maxlength="12" placeholder="VAT" autocomplete="off" style="text-transform:uppercase;">
+    </div>
+    <div>
+      <label for="start_number">First team gets number</label>
+      <input type="number" id="start_number" name="start_number" value="{{ start_number }}" min="1" max="999999">
+    </div>
+  </div>
+  <div class="help-text" id="id-example"></div>
+
+  <label for="id_subject">Subject</label>
+  <input type="text" id="id_subject" name="subject" maxlength="200" value="{{ subject }}" required>
+
+  <label for="id_message">Confirmation message</label>
+  <textarea id="id_message" name="message" rows="14" required>{{ message }}</textarea>
+  <div class="help-text">Type <b>{team_name}</b> and <b>{team_id}</b> where each team's details should go. They also work in the subject. Links written as <b>[Join the group](https://...)</b> are sent as "Join the group: https://...".</div>
+
+  <label for="id_attachments">Attachment <span class="muted">(optional)</span></label>
+  <input type="file" id="id_attachments" name="attachments" data-no-basket multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt">
+
+  <label class="reg-auto"><input type="checkbox" name="auto_sync" {% if auto_sync %}checked{% endif %}> <span>Check the sheet by itself and email new teams <span class="muted">(about every 10 minutes, needs a sheet link)</span></span></label>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">Load teams →</button>
+    <a href="{% url 'home' %}" class="btn btn-ghost">Cancel</a>
+  </div>
+</form>
+
+<script>
+(function () {
+  const p = document.getElementById('id_prefix'), n = document.getElementById('start_number'), ex = document.getElementById('id-example');
+  function show() {
+    const pre = (p.value || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    const a = parseInt(n.value || '1', 10) || 1;
+    const f = function (i) { return pre ? pre + '-' + i : String(i); };
+    ex.textContent = 'The first new team gets ' + f(a) + ', the next ' + f(a + 1) + ', then ' + f(a + 2) + '. A team never gets a second ID, and a number is never reused.';
+  }
+  p.addEventListener('input', show); n.addEventListener('input', show); show();
+})();
+</script>
+
+{% endblock %}

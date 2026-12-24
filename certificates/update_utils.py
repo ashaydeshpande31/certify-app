@@ -60,6 +60,10 @@ def build_update_body(campaign, recipient):
     """A "Subject: ..." line, a blank line, then the organiser's message exactly
     as typed. The only thing changed in the message is the optional {name}
     placeholder, if they typed one."""
+    if campaign.kind == "registration":
+        from .registration import fill_template
+
+        return fill_template(campaign.message, recipient)     # the message only: no "Subject:" line
     name = (recipient.name or "").strip()
     # older rows saved the raw start of the email as the name: guess a real one
     if not name or name.lower() == recipient.email.split("@")[0].lower():
@@ -67,6 +71,15 @@ def build_update_body(campaign, recipient):
     message = campaign.message.replace("{name}", name or "there")
     # The mail starts with a "Subject:" line, then the message exactly as typed.
     return f"Subject: {clean_subject(campaign.subject)}\n\n{message}"
+
+
+def build_subject(campaign, recipient):
+    subject = clean_subject(campaign.subject)
+    if campaign.kind == "registration":
+        from .registration import fill_template
+
+        subject = clean_subject(fill_template(subject, recipient))
+    return subject
 
 
 def clean_subject(subject):
@@ -314,6 +327,7 @@ def send_update_batch(campaign, sender, batch_size=BATCH_SIZE, budget=TIME_BUDGE
         recipient = campaign.recipients.get(id=rid)
         try:
             body = build_update_body(campaign, recipient)
+            subject = build_subject(campaign, recipient)
             if service is not None:
                 _send_via_gmail_api(service, recipient.email, subject, body, attachments)
             else:

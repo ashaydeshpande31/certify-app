@@ -142,6 +142,13 @@ class UpdateCampaign(models.Model):
     )
     auto_status = models.CharField(max_length=200, blank=True, default="")
     daily_cap = models.PositiveIntegerField(default=0, help_text="0 = as fast as the Gmail limit allows.")
+    # "Registration confirmations": one email per registered team, each with its own Team ID.
+    kind = models.CharField(max_length=12, default="update", choices=[("update", "Update"), ("registration", "Registration")])
+    sheet_url = models.CharField(max_length=500, blank=True, default="")
+    id_prefix = models.CharField(max_length=20, blank=True, default="")
+    next_number = models.PositiveIntegerField(default=1, help_text="The number the next new team gets.")
+    auto_sync = models.BooleanField(default=False, help_text="Check the sheet by itself and email new teams.")
+    sync_status = models.CharField(max_length=200, blank=True, default="")
 
     def __str__(self):
         return self.subject
@@ -176,11 +183,18 @@ class UpdateRecipient(models.Model):
     email = models.EmailField()
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending")
     error_message = models.CharField(max_length=300, blank=True)
+    team_name = models.CharField(max_length=200, blank=True, default="")
+    team_id = models.CharField(max_length=40, blank=True, default="")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["id"]
         indexes = [models.Index(fields=["campaign", "status"], name="cert_updrec_camp_status_idx")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["campaign", "team_id"], condition=~models.Q(team_id=""), name="cert_updrec_unique_team_id",
+            )
+        ]
 
     def __str__(self):
         return f"{self.name} <{self.email}>"
@@ -244,6 +258,8 @@ class DeletedEntry(models.Model):
     status = models.CharField(max_length=10, default="pending")
     error_message = models.CharField(max_length=300, blank=True)
     send_extra = models.BooleanField(default=False)
+    team_name = models.CharField(max_length=200, blank=True, default="")
+    team_id = models.CharField(max_length=40, blank=True, default="")
     deleted_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
